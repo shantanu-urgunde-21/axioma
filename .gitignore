@@ -24,6 +24,8 @@ temp_uploads/
 .cache/
 data/
 *.log
+.projectmem/
+.codegraph/
 
 # IDE & OS
 .vscode/
@@ -47,3 +49,11 @@ scripts/
 
 # docs
 docs/session_handover_context.md
+.projectmem/events.jsonl
+.projectmem/watch.pid
+.projectmem/watch.log
+.projectmem/structure.json
+
+# Agent local files
+.claude/
+CLAUDE.md

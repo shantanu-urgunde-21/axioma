@@ -253,7 +253,7 @@ first resolved a concept) as the graph node's display label, instead of the grap
 curated label (e.g. Phase 2's `migrate_to_identity_layer` best-of-group spelling) — a
 byte-diff of the re-exported `graph.json` against a pre-flip backup caught all 62 nodes'
 labels silently reverting. Fixed by storing `label` inside `node_attrs_json` itself and
-preferring it on read; see the CLAUDE.md invariant on this. Verified after the fix: 0 diffs
+preferring it on read; see the AGENTS.md invariant on this. Verified after the fix: 0 diffs
 node-for-node and edge-for-edge against the pre-Phase-3 graph.json, full test suite
 unchanged (11/12, same pre-existing LanceDB failure), `graph_health.py` unchanged
 (75/121/10 components/9 isolated/0 duplicate groups), and an end-to-end `query` smoke test
@@ -319,7 +319,7 @@ loop (`vault.app.manager.ObsidianVaultManager` → `vector.app.chunker.chunk_mat
 - ✓ Updated diagnosis.md to describe historical issues, not current state.
 
 **Exit:** the graph is healthy (75 nodes, 122 edges, 0 duplicate groups); diagnosis document
-describes the pre-fix era only. `/comeback-helper` skill is the only client of the graph API.
+describes the pre-fix era only. The CLI `--json` surface is the stable interface for the graph API.
 `/dedupe` HTTP endpoint are deleted from `services/graph/app/indexer.py`,
 `services/graph/main.py` and `src/cli.py`. `_snake_case_redirects()` and the id-folding
 block it fed in `_load_graph()` are deleted too; `_load_graph()` now only does the
@@ -351,7 +351,7 @@ Pass-2 candidate context, and the graph container's `main.py` constructed
 - ✓ Dropped the dead `vector_store` param from `MathGraphIndexer.__init__` — threaded through
   `wiring.py` but never read.
 
-**Exit:** the app runs as one process; `services/README.md` and `CLAUDE.md` describe that
+**Exit:** the app runs as one process; `services/README.md` and `AGENTS.md` describe that
 topology, not a staged microservice split.
 
 ### Phase 8 — Vocabulary: two-axis typing and a mathematical relation set — **SHIPPED, exit bar not yet met**

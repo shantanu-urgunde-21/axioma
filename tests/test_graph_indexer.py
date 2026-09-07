@@ -241,7 +241,7 @@ class TestPhase4(unittest.TestCase):
                             f"every newly created node from a use_llm=False index should be tagged block_parser, got {node_methods}")
         finally:
             os.unlink(tmp_path)
-            # This test writes real .storage/concepts.db (CLAUDE.md: tests
+            # This test writes real .storage/concepts.db (AGENTS.md: tests
             # aren't isolated) — unlike other tests here, the concept it
             # creates is synthetic junk, not a real course concept worth
             # keeping around, so scrub it rather than leaving it for

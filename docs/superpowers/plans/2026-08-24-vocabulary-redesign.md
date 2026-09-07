@@ -16,7 +16,7 @@
 - Imports use container-style names: `graph.app.indexer`, `shared.config` — never `services.graph.app.indexer`. `import src` at the top of each test file puts `services/` on `sys.path`.
 - **Baseline is branch `phase4-resolve-then-link`**, not `main`. Phase 7 deleted `services/*/main.py`, all `Dockerfile`s, and both `app/clients.py` files. Do not write code referencing them.
 - `PREREQUISITE_FOR(A,B)` must stay canonicalized to `DEPENDS_ON(B,A)` via `_normalize_relation()`. Do not bypass it.
-- `export_graph_json()` writes the node's kind under the JSON key **`type`** (not `kind`) for back-compat with `scripts/graph_health.py` and `src/server.py`'s `/api/graph`, which parse graph.json directly. See the CLAUDE.md invariant; Task 2 updates its wording.
+- `export_graph_json()` writes the node's kind under the JSON key **`type`** (not `kind`) for back-compat with `scripts/graph_health.py` and `src/server.py`'s `/api/graph`, which parse graph.json directly. See the AGENTS.md invariant; Task 2 updates its wording.
 - `.env` is required for any `import src`, including in tests.
 - Most tests share real `.storage/`. **New SQLite-touching tests must follow `tests/test_graph_store.py`'s throwaway `db_path` pattern**, not the shared-state default.
 - `scripts/` is gitignored. Two files there (`test_process2_graph.py`, `test_process4_hybrid_retrieval.py`) construct `GraphNode(entity_type=...)` and will break; they are local scratch, out of scope, and must not be committed.
@@ -34,7 +34,7 @@
 - `src/cli.py` — `graph-stats` counts, `graph-preview` output
 - `static/app.js`, `static/index.html`, `static/style.css` — kind-based filters, detail panel, legend
 - `tests/test_graph_indexer.py`, `tests/test_graph_store.py`
-- `CLAUDE.md`, `plan.md`, `docs/vocabulary-diagnosis.md`
+- `AGENTS.md`, `plan.md`, `docs/vocabulary-diagnosis.md`
 
 **Not modified:** `authority.py` (identity is orthogonal to typing), `vector/`, `ingestion/`, `vault/`.
 
@@ -371,7 +371,7 @@ python -m unittest tests.test_graph_store -v
 ```
 Expected: all PASS
 
-- [ ] **Step 8: Update the CLAUDE.md invariant**
+- [ ] **Step 8: Update the AGENTS.md invariant**
 
 The invariant currently reads "**`export_graph_json()` (graph_store.py) writes `entity_type` as `type`**". Replace that bullet's first sentence with:
 
@@ -385,7 +385,7 @@ The invariant currently reads "**`export_graph_json()` (graph_store.py) writes `
 - [ ] **Step 9: Commit**
 
 ```bash
-git add services/graph/app/graph_store.py tests/test_graph_store.py CLAUDE.md
+git add services/graph/app/graph_store.py tests/test_graph_store.py AGENTS.md
 git commit -m "feat: persist kind/role, map legacy entity_type rows on load"
 ```
 
@@ -829,8 +829,8 @@ Initialise `kinds_count: dict[str, int] = {}` and `roles_count: dict[str, int] =
 with `"kinds": kinds_count, "roles": roles_count`. In the Rich table replace the
 `"Entity Types"` row with two rows, `"Kinds"` and `"Roles"`, formatted the same way.
 
-**The `--json` shape is the `/comeback-helper` skill's contract** — CLAUDE.md requires that a
-verb's output-shape change updates the skill in the same commit. `SKILL.md` does not name the
+**The `--json` shape is the CLI consumer contract** — AGENTS.md requires that a
+verb's output-shape change updates downstream docs/consumers in the same commit. The CLI doc did not name the
 `entity_types` key, but line ~136 states an invariant that this work invalidates:
 
 > **`graph.json` writes `entity_type` as `type`.** Anything reading the file directly must
@@ -882,7 +882,7 @@ Expected: all pass.
 - [ ] **Step 5: Commit**
 
 ```bash
-git add src/cli.py services/retrieval/app/engine.py .claude/skills/comeback-helper/SKILL.md
+git add src/cli.py services/retrieval/app/engine.py
 git commit -m "refactor: CLI and retrieval read kind/role instead of entity_type"
 ```
 
@@ -987,7 +987,7 @@ git commit -m "feat: frontend filters and detail panel use kind/role"
 ### Task 7: Re-extract the vault and measure the result
 
 **Files:**
-- Modify: `docs/vocabulary-diagnosis.md` (results section), `plan.md`, `CLAUDE.md`
+- Modify: `docs/vocabulary-diagnosis.md` (results section), `plan.md`, `AGENTS.md`
 
 **Interfaces:**
 - Consumes: everything from Tasks 1–6
@@ -1064,7 +1064,7 @@ Append a `## Results (re-extraction YYYY-MM-DD)` section to
 `docs/vocabulary-diagnosis.md` with the before/after tables from Steps 2 and 5, and state
 plainly which success criteria were and were not met. Do not overstate a partial result.
 
-- [ ] **Step 7: Update plan.md and CLAUDE.md**
+- [ ] **Step 7: Update plan.md and AGENTS.md**
 
 In `plan.md`'s "What this deletes" table, change the `Free-text domain / subdomain` row's
 neighbours as appropriate and add a row:
@@ -1073,7 +1073,7 @@ neighbours as appropriate and add a row:
 | Single-axis `entity_type` | Conflated three orthogonal questions | Done (vocabulary redesign) |
 ```
 
-In `CLAUDE.md`, add an invariant:
+In `AGENTS.md`, add an invariant:
 
 ```markdown
 - **Node typing is two axes, not one (docs/vocabulary-diagnosis.md).** `kind` is intrinsic
@@ -1090,7 +1090,7 @@ In `CLAUDE.md`, add an invariant:
 - [ ] **Step 8: Commit**
 
 ```bash
-git add docs/vocabulary-diagnosis.md plan.md CLAUDE.md
+git add docs/vocabulary-diagnosis.md plan.md AGENTS.md
 git commit -m "docs: record vocabulary re-extraction results and new invariants"
 ```
 
@@ -1103,7 +1103,7 @@ git commit -m "docs: record vocabulary re-extraction results and new invariants"
 | Spec finding | Covered by |
 |---|---|
 | V1 — `Concept` is default + residual | Task 1 (`kind` required, no default), Task 3 (prompt gives explicit criteria, rule 3 forbids defaulting to Object) |
-| V2 — Lemma/Corollary/Axiom are relational roles | Task 1 (`role` optional, separate axis), Task 3 (reported-never-inferred rule in prompt), Task 7 (CLAUDE.md invariant) |
+| V2 — Lemma/Corollary/Axiom are relational roles | Task 1 (`role` optional, separate axis), Task 3 (reported-never-inferred rule in prompt), Task 7 (AGENTS.md invariant) |
 | V3 — Pass 2 is type-blind | Task 4 (`node_types` 4th parameter; entity dictionary carries kind + role; prompt rule 2 constrains by kind) |
 | V4 — only `DEPENDS_ON` defined | Task 4 (every relation defined in the prompt with an example for the two least obvious) |
 | V5 — relation set too poor; 29 cycles | Task 4 (7 new relations, `USES_AXIOM` dropped, `USES_LEMMA` renamed, symmetric canonicalization prevents the 2-cycle class). Repairing the existing 29 cycles is explicitly out of scope per the spec. |

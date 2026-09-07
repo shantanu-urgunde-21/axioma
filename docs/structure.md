@@ -13,7 +13,7 @@ src/                    entry points only
   routes/                one APIRouter per HTTP concern — ingest, query, vault, admin
   cli.py                click group, 8 verbs, all --json
   wiring.py             composition root — builds the real classes, one process
-  __init__.py           puts services/ on sys.path (load-bearing, see CLAUDE.md)
+  __init__.py           puts services/ on sys.path (load-bearing, see AGENTS.md)
 
 services/
   shared/               config, logger, LLM clients (incl. shared/llm/fallback.py)

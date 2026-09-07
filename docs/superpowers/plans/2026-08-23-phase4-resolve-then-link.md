@@ -8,7 +8,7 @@
 
 **Tech Stack:** Python 3.11, NetworkX, SQLite (via `graph_store.py`), Gemini/Ollama via existing client wrappers
 
-**Spec:** `plan.md` (Phase 4 section) + `CLAUDE.md` (invariants section)
+**Spec:** `plan.md` (Phase 4 section) + `AGENTS.md` (invariants section)
 
 ## Global Constraints
 

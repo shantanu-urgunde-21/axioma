@@ -21,7 +21,7 @@ def export_static_site():
     # GitHub Pages is: (a) the <meta name="build-mode"> flag app.js reads to
     # decide whether to call /api/... or read data/*.json, and (b) absolute
     # /static/... asset paths, which only resolve under the live server's
-    # root and 404 on a GitHub Pages project site. See CLAUDE.md / README for
+    # root and 404 on a GitHub Pages project site. See AGENTS.md / README for
     # why there is deliberately no separate hand-maintained copy of these.
     html = (static_src / "index.html").read_text(encoding="utf-8")
     if '<meta name="build-mode" content="live">' not in html:

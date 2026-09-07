@@ -13,7 +13,7 @@ class TestGraphStore(unittest.TestCase):
     """Isolated round-trip test for the SQLite-backed graph structure
     (plan.md Phase 3) — uses a throwaway concepts.db via the same `db_path=`
     override pattern authority.py's own functions already support, unlike
-    most tests in this suite (see CLAUDE.md: "Tests are not isolated").
+    most tests in this suite (see AGENTS.md: "Tests are not isolated").
     """
 
     def setUp(self):

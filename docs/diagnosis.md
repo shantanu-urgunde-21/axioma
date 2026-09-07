@@ -67,7 +67,7 @@ Phase 6.
 
 Note that embeddings were removed from the **write** path only. Retrieval still embeds node
 labels to pick seed concepts for a query — that is a search problem, not an identity one, and
-is a documented invariant in CLAUDE.md.
+is a documented invariant in AGENTS.md.
 
 ## What this did not fix
 

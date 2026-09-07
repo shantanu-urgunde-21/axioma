@@ -1,7 +1,7 @@
 # Private Documentation
 
 Internal design notes. Public docs live in [`../docs/`](../docs/); the canonical guide is
-[`../CLAUDE.md`](../CLAUDE.md).
+[`../AGENTS.md`](../AGENTS.md).
 
 **Start with [ARCHITECTURE_DEEP_DIVE.md](ARCHITECTURE_DEEP_DIVE.md).** It's the front-to-back
 narrative — what this system is for, why each subsystem is shaped the way it is, and where

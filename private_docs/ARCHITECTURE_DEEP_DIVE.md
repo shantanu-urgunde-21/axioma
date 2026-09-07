@@ -3,7 +3,7 @@
 This is the doc to read front-to-back to actually understand Comeback Helper — what it's
 for, why it's shaped the way it is, and how the pieces connect. `docs/structure.md` and
 `docs/flow.md` are the terse reference layer once you already have this picture; come back
-to them when you need an exact call chain or data shape. `CLAUDE.md` is the canonical,
+to them when you need an exact call chain or data shape. `AGENTS.md` is the canonical,
 agent-facing guide — its Invariants section is the list of things that will bite you if you
 change them without reading this doc first.
 
@@ -276,7 +276,7 @@ consumers that read a file directly instead of going through code — `/api/grap
 `scripts/graph_health.py` — and is never read back in. Three representations of the same
 graph, in strict one-directional derivation: **SQLite → NetworkX → graph.json**. Confusing
 that order (e.g. writing to graph.json as if it were persistence) is the exact mistake
-`CLAUDE.md`'s invariants section exists to prevent.
+`AGENTS.md`'s invariants section exists to prevent.
 
 **Cycles are a real, structural risk, not a hypothetical.** Every one of these relations is
 well-founded mathematically — nothing should legitimately generalize itself, or use itself in
@@ -417,7 +417,7 @@ Graph identity is fixed and verified (0 duplicate groups on the live graph — 2
 this writing). DAG-ness is also fixed: `dag.py`'s write-time and batch repair genuinely work
 — the live graph currently has 0 cycles. `docs/diagnosis.md` and `plan.md` Phase 9 have the
 history of how each got closed out; don't trust an older doc that says otherwise (one did,
-inside this repo, until this pass corrected it — see `CLAUDE.md`'s "Known defects" for the
+inside this repo, until this pass corrected it — see `AGENTS.md`'s "Known defects" for the
 current numbers, since that's the section that stays current).
 
 What's genuinely still open, per `plan.md` Phase 8's own stated exit bar (no relation over
@@ -464,7 +464,7 @@ code this session, not a general opinion about what "good" looks like.
   `GET /api/vault/note`'s `path` query param is `Path(path).resolve()`d and checked
   `.is_relative_to(vault_path)` before the file is read — the one endpoint that takes a
   filesystem path from the client doesn't trust it blindly.
-- **`CLAUDE.md`'s Invariants section is a genuinely unusual practice worth naming as a
+- **`AGENTS.md`'s Invariants section is a genuinely unusual practice worth naming as a
   strength.** Most repos don't maintain a living list of "this specific bug happened because
   of this specific assumption, here's the rule that prevents it happening again" — this one
   does, and it's precise enough to have caught real drift during this session (see the "Known
@@ -502,7 +502,7 @@ code this session, not a general opinion about what "good" looks like.
   including a trivial `/api/settings` read, for its entire duration. For a single person using
   their own local instance this is mostly invisible — but it means the "async" framework isn't
   currently buying any concurrency, and that's worth knowing before assuming otherwise.
-- **Tests are not isolated** (already an invariant in `CLAUDE.md`, restated here because it's
+- **Tests are not isolated** (already an invariant in `AGENTS.md`, restated here because it's
   a genuine practices gap, not just a fact to know): most tests read and write the real
   `.storage/` — including production LanceDB and SQLite — with no fixtures or teardown.
   `test_graph_store.py` is the one file that does this right, with an injectable `db_path`

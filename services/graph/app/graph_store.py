@@ -273,7 +273,7 @@ def export_graph_json(graph: nx.DiGraph, path: Path) -> None:
                 # `type` carries the KIND, not the retired entity_type. The key
                 # name is kept because scripts/graph_health.py and
                 # src/server.py's /api/graph parse graph.json directly and
-                # expect that key. See CLAUDE.md invariant.
+                # expect that key. See AGENTS.md invariant.
                 "type": graph.nodes[n].get("kind", "Object"),
                 "role": graph.nodes[n].get("role"),
                 "description": graph.nodes[n].get("description", ""),
