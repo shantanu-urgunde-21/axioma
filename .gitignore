@@ -14,12 +14,8 @@ __pycache__/
 .Python
 
 # Storage & Cache
-.storage/*
-!.storage/graph.json
-!.storage/concepts.db
-!.storage/lancedb/
-!.storage/vault_state.json
-!.storage/backups/
+.storage/
+vault_backup/
 temp_uploads/
 .cache/
 data/
