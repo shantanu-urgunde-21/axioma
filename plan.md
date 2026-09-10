@@ -1,3 +1,8 @@
+> **SUPERSEDED BY [docs/REDESIGN.md](docs/REDESIGN.md).**
+> This document records the completed v1 stabilization history (Phases 0–9). All new architecture, data-model, API, and UI work follows the clean-slate first-principles blueprint in **[docs/REDESIGN.md](docs/REDESIGN.md)**.
+
+---
+
 # Plan: the Base-Graph Atlas
 
 The single idea, the target design, and the order to get there.

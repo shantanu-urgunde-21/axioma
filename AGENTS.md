@@ -2,6 +2,8 @@
 
 Guidance for coding agents working in this repository.
 
+> **Active Redesign Blueprint:** Read **[docs/REDESIGN.md](docs/REDESIGN.md)** before starting new architectural, schema, API, or UI work — it supersedes the v1 `plan.md` roadmap and defines the clean-slate target architecture. The sections below document the **current v1 runtime** until each redesign phase lands.
+
 ## Commands
 
 ```bash
