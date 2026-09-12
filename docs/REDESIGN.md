@@ -1,6 +1,6 @@
 # Redesign Specification: First-Principles Mathematical Concept & Relation Atlas
 
-> **Status:** Active governing specification (supersedes v1 [`plan.md`](../plan.md)).
+> **Status:** Active governing specification (supersedes v1 [`v1-plan.md`](archive/v1-plan.md)).
 > **Scope:** Complete architectural, data-model, extraction, API, CLI, and UI-contract blueprint for rebuilding Comeback Helper from first principles.
 
 ---
