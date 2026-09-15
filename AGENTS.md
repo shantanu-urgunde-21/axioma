@@ -2,7 +2,7 @@
 
 Guidance for coding agents working in this repository.
 
-> **Active Redesign Blueprint:** Read **[docs/REDESIGN.md](docs/REDESIGN.md)** before starting architectural, schema, API, or UI work. Phases 1–3 are complete under `src/`; Phases 4–6 replace the remaining v1 runtime under `services/`.
+> **Active Redesign Blueprint:** Read **[docs/REDESIGN.md](docs/REDESIGN.md)** before starting architectural, schema, API, or UI work. Phases 1–4 are complete under `src/`; Phases 5–6 add the `/api/v1/*` server, `--json` CLI, and replacement frontend.
 
 ## Commands
 
@@ -10,12 +10,6 @@ Guidance for coding agents working in this repository.
 # Tests — unittest only (pytest is not installed)
 python -m unittest discover -s tests -v
 python -m unittest tests.test_v2_atlas_phase3 -v
-```
-
-For v1 runtime commands while Phases 4–6 finish:
-```bash
-python -m src.server                               # dashboard + API on 127.0.0.1:8000
-python -m src.cli graph-stats --json               # CLI --json contract
 ```
 
 ## Architecture (v2 Core Under `src/`)
@@ -31,6 +25,6 @@ python -m src.cli graph-stats --json               # CLI --json contract
 ## Conventions
 
 - Logging uses `from src.log import log` (`configure_logging()` / `use_stderr_console()`).
-- Standard `src.*` package imports only for v2 modules. (Legacy `services/` modules use short container imports via `src/__init__.py` until Phase 4 removes `services/`.)
+- Standard `src.*` package imports only across all modules and tests.
 - `.storage/`, `vault_backup/`, and `temp_uploads/` are gitignored and must never be committed.
 - Historical v1 docs live in `docs/archive/`.

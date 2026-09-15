@@ -638,10 +638,11 @@ class AtlasExtractor:
         use_llm: bool = True,
     ) -> IndexReport:
         """Extracts, validates, and atomically writes one note into AtlasStore."""
-        content = note_path.read_text(encoding="utf-8")
+        raw_bytes = note_path.read_bytes()
+        content = raw_bytes.decode("utf-8")
         rel = (rel_path or f"{course}/{note_path.name}").replace("\\", "/")
         note_id = _stable_note_id(rel)
-        sha256 = hashlib.sha256(content.encode("utf-8")).hexdigest()
+        sha256 = hashlib.sha256(raw_bytes).hexdigest()
 
         stage = self._run_extraction_stages(
             content=content,
