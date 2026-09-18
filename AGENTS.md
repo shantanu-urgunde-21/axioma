@@ -2,7 +2,7 @@
 
 Guidance for coding agents working in this repository.
 
-> **Active Redesign Blueprint:** Read **[docs/REDESIGN.md](docs/REDESIGN.md)** before starting architectural, schema, API, or UI work. Phases 1–5 are complete under `src/`; Phase 6 replaces the `static/` frontend template.
+> **Active Redesign Blueprint:** Read **[docs/REDESIGN.md](docs/REDESIGN.md)** before starting architectural, schema, API, or UI work. Phases 1–6 are complete under `src/` and `ui/`.
 
 ## Commands
 

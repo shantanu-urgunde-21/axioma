@@ -33,9 +33,15 @@ pip install -r requirements.txt
 cp .env.example .env        # optional for offline tests; add GEMINI_API_KEY for cloud LLM/OCR
 ```
 
-Run the isolated test suite (uses temporary directories only, never touches `.storage/`):
-
 ```bash
+# Run the botanical web UI and headless /api/v1/* server
+python -m src.api.app
+
+# Inspect atlas health or index notes from the CLI
+python -m src.cli --help
+python -m src.cli atlas health --json
+
+# Run the isolated test suite (uses temporary directories only, never touches .storage/)
 python -m unittest discover -s tests -v
 ```
 
@@ -43,18 +49,12 @@ python -m unittest discover -s tests -v
 
 ```
 comeback_helper/
-├── src/
-│   ├── atlas/       Core domain: schema, SQLite store, scoped authority, extractor, projections, health
-│   ├── vault/       Obsidian Markdown reader and SHA-256 diffing
-│   ├── ingest/      Optional PDF / handwriting OCR to Markdown notes
-│   ├── tutor/       Optional math-aware chunking, LanceDB hybrid search, and RAG synthesis
-│   ├── llm/         Lazy Gemini / Ollama clients and fallback ladder
-│   ├── config.py    Lazy Pydantic settings (safe to import without .env)
-│   └── log.py       Loguru logging setup
+├── src/             Core atlas, vault/ingest/tutor adapters, FastAPI v1, and CLI
+├── ui/              Botanical-plate frontend (D3 SVG diagrams + KaTeX Note Reader)
 ├── tests/           Isolated unittest suite (temporary directories only)
-├── docs/
-│   ├── REDESIGN.md  Active architecture and phase blueprint
-│   └── archive/     Historical v1 design notes and post-mortems
-├── static/          v1 frontend assets (pending Phase 6 template replacement)
-└── requirements.txt
+└── docs/            Architecture blueprint (REDESIGN.md) and archived v1 notes
 ```
+
+## License
+
+Licensed under the [Apache License 2.0](LICENSE).
