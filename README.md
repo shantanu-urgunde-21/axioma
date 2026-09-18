@@ -58,9 +58,3 @@ comeback_helper/
 ├── static/          v1 frontend assets (pending Phase 6 template replacement)
 └── requirements.txt
 ```
-
-## Status & License
-
-Currently undergoing a clean-slate rebuild from v1 to the architecture specified in [docs/REDESIGN.md](docs/REDESIGN.md) (Phases 1–3 complete; Phases 4–6 in progress).
-
-Licensed under the [Apache License 2.0](LICENSE).

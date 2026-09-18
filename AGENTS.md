@@ -2,14 +2,18 @@
 
 Guidance for coding agents working in this repository.
 
-> **Active Redesign Blueprint:** Read **[docs/REDESIGN.md](docs/REDESIGN.md)** before starting architectural, schema, API, or UI work. Phases 1–4 are complete under `src/`; Phases 5–6 add the `/api/v1/*` server, `--json` CLI, and replacement frontend.
+> **Active Redesign Blueprint:** Read **[docs/REDESIGN.md](docs/REDESIGN.md)** before starting architectural, schema, API, or UI work. Phases 1–5 are complete under `src/`; Phase 6 replaces the `static/` frontend template.
 
 ## Commands
 
 ```bash
+python -m src.api.app                               # headless /api/v1/* server + static UI on 127.0.0.1:8000
+python -m src.cli --help                            # fast-startup CLI (--json supported on all verbs)
+python -m src.cli atlas health --json               # structural DAG, isolate, and relation health
+
 # Tests — unittest only (pytest is not installed)
 python -m unittest discover -s tests -v
-python -m unittest tests.test_v2_atlas_phase3 -v
+python -m unittest tests.test_v2_api_cli_phase5 -v
 ```
 
 ## Architecture (v2 Core Under `src/`)
