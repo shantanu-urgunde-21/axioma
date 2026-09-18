@@ -242,11 +242,64 @@ body {
 .botanical-plate {
     position: relative;
     flex: 1;
-    background: var(--paper-elevated);
+    background: radial-gradient(ellipse at 50% 45%, #fdfaf2 0%, #f6f0e2 68%, #ebe1ca 100%);
     border: 1px solid var(--rule-strong);
-    box-shadow: inset 0 0 0 4px var(--paper-elevated), inset 0 0 0 5px var(--rule);
+    box-shadow:
+        inset 0 0 0 4px var(--paper-elevated),
+        inset 0 0 0 5px var(--rule),
+        0 2px 10px rgba(42, 33, 27, 0.06);
     overflow: hidden;
     min-height: 360px;
+}
+
+.toggle-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 9px;
+    background: var(--paper-elevated);
+    border: 1px solid var(--rule);
+    border-radius: 3px;
+    font-size: 12.5px;
+    color: var(--ink-muted);
+    cursor: pointer;
+    user-select: none;
+}
+
+.toggle-pill:hover {
+    border-color: var(--rule-strong);
+    color: var(--ink);
+}
+
+.toggle-pill input {
+    accent-color: var(--pigment-statement);
+}
+
+.plate-tooltip {
+    position: absolute;
+    z-index: 5;
+    pointer-events: none;
+    max-width: 260px;
+    padding: 8px 11px;
+    background: rgba(251, 248, 239, 0.97);
+    border: 1px solid var(--rule-strong);
+    box-shadow: 0 4px 12px rgba(42, 33, 27, 0.1);
+    font-size: 12.5px;
+    line-height: 1.4;
+}
+
+.plate-tooltip .tt-title {
+    font-family: var(--font-serif);
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--ink);
+}
+
+.plate-tooltip .tt-meta {
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    color: var(--ink-dim);
+    margin-bottom: 4px;
 }
 
 .plate-caption-top {
@@ -583,12 +636,30 @@ body {
     font-size: 14px;
 }
 
-/* Botanical SVG Node & Stem Styles */
+/* Botanical SVG Node, Cluster Halo & Stem Styles */
+.cluster-hull {
+    stroke-width: 1.1;
+    stroke-dasharray: 5 4;
+    stroke-opacity: 0.45;
+    fill-opacity: 0.065;
+    pointer-events: none;
+}
+
+.cluster-caption {
+    font-family: var(--font-serif);
+    font-style: italic;
+    font-size: 13px;
+    fill: var(--ink-dim);
+    pointer-events: none;
+    opacity: 0.85;
+}
+
 .stem-edge {
     fill: none;
     stroke: #6e5e4e;
-    stroke-opacity: 0.65;
-    stroke-width: 1.4;
+    stroke-opacity: 0.48;
+    stroke-width: 1.3;
+    transition: stroke-opacity 0.15s ease, stroke-width 0.15s ease;
 }
 
 .stem-edge.equiv {
@@ -600,23 +671,82 @@ body {
     stroke: var(--pigment-definition);
 }
 
+.stem-edge.focused {
+    stroke-opacity: 0.95;
+    stroke-width: 2.1;
+}
+
+.stem-edge.dimmed {
+    stroke-opacity: 0.08;
+}
+
+.stem-label {
+    font-family: var(--font-mono);
+    font-size: 9.5px;
+    fill: var(--ink-muted);
+    pointer-events: none;
+    paint-order: stroke;
+    stroke: var(--paper-elevated);
+    stroke-width: 3px;
+    opacity: 0;
+}
+
+.stem-label.visible {
+    opacity: 0.92;
+}
+
 .specimen-node {
     cursor: pointer;
+    transition: opacity 0.15s ease;
+}
+
+.specimen-node.selected circle:first-child,
+.specimen-node.selected path:first-child,
+.specimen-node.selected rect:first-child,
+.specimen-node.selected polygon:first-child {
+    stroke-width: 2.6;
 }
 
 .specimen-label {
     font-family: var(--font-serif);
-    font-size: 13px;
+    font-size: 12.5px;
     font-weight: 600;
     fill: var(--ink);
     pointer-events: none;
     paint-order: stroke;
     stroke: var(--paper-elevated);
-    stroke-width: 3px;
+    stroke-width: 3.5px;
+}
+
+.specimen-label.quiet {
+    opacity: 0;
+}
+
+.specimen-node:hover .specimen-label,
+.specimen-node.focused .specimen-label,
+.specimen-node.selected .specimen-label {
+    opacity: 1;
 }
 
 .specimen-node.dimmed {
-    opacity: 0.22;
+    opacity: 0.16;
+}
+
+.neighbor-btn {
+    background: none;
+    border: none;
+    padding: 0;
+    color: var(--pigment-statement);
+    font-family: var(--font-serif);
+    font-size: 14.5px;
+    font-weight: 600;
+    cursor: pointer;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+}
+
+.neighbor-btn:hover {
+    color: var(--ink);
 }
 
 @media (max-width: 920px) {

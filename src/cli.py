@@ -205,6 +205,27 @@ def atlas_health(as_json: bool) -> None:
         _fail(as_json, "atlas health", exc)
 
 
+@atlas.command(name="migrate-v1")
+@click.option("--v1-db", default=None, type=click.Path(exists=True))
+@_JSON
+def atlas_migrate_v1(v1_db: Optional[str], as_json: bool) -> None:
+    """Import existing v1 `.storage/concepts.db` into normalized `.storage/atlas.db`."""
+    try:
+        from src.atlas.migrate_v1 import migrate_v1_concepts_db
+
+        res = migrate_v1_concepts_db(v1_db_path=Path(v1_db) if v1_db else None)
+        payload = {"status": "success", "command": "atlas migrate-v1", **res}
+        if as_json:
+            _emit(payload)
+        else:
+            click.echo(
+                f"Migrated {res['concepts_migrated']} concepts, {res['edges_migrated']} edges "
+                f"({res['cycles_quarantined']} cycle conflicts quarantined)."
+            )
+    except Exception as exc:
+        _fail(as_json, "atlas migrate-v1", exc)
+
+
 # ---------------------------------------------------------------------------
 # review subgroup
 # ---------------------------------------------------------------------------

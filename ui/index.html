@@ -79,7 +79,15 @@
                             <option value="Example">Example</option>
                         </select>
                         <input id="search-specimen" class="field-input" type="search" placeholder="Find specimen..." />
-                        <button id="btn-reset-zoom" class="btn-outline" title="Reset plate zoom">Reset View</button>
+                        <label class="toggle-pill" title="Hide unlinked specimens to focus on connected clusters">
+                            <input id="toggle-hide-isolated" type="checkbox" checked />
+                            <span>Clusters only</span>
+                        </label>
+                        <label class="toggle-pill" title="Draw botanical watercolor hulls around multi-node clusters">
+                            <input id="toggle-cluster-halos" type="checkbox" checked />
+                            <span>Halos</span>
+                        </label>
+                        <button id="btn-reset-zoom" class="btn-outline" title="Fit all visible specimens into plate">Fit Plate</button>
                     </div>
                 </div>
 
@@ -89,6 +97,7 @@
                         <span id="plate-fig-label">FIG. I — MATHEMATICAL ATLAS</span>
                         <span id="plate-counts" class="mono-dim">0 specimens · 0 stems</span>
                     </div>
+                    <div id="plate-tooltip" class="plate-tooltip" hidden></div>
 
                     <!-- Botanical corner sprigs -->
                     <svg class="corner-sprig top-left" viewBox="0 0 48 48" width="40" height="40" fill="none" stroke="currentColor" stroke-width="1">
