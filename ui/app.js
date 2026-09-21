@@ -1,4 +1,4 @@
-/* Comeback Helper — Botanical Herbarium Plate Frontend */
+/* Comeback Helper — Archival Theme + Vis.js Interactive Knowledge Graph */
 
 (() => {
     const buildMeta = document.querySelector('meta[name="build-mode"]');
@@ -14,21 +14,10 @@
         Example: '#6e5c78',
     };
 
-    const CLUSTER_TINTS = [
-        '#8b3d52',
-        '#4d6b47',
-        '#466370',
-        '#9e7335',
-        '#a85548',
-        '#6e5c78',
-    ];
-
-    const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'];
-
     const PROJECTION_TITLES = {
         all: 'FIG. I — MATHEMATICAL ATLAS (ALL RELATIONS)',
-        prereq: 'FIG. II — PREREQUISITE & PROOF STEM DAG',
-        spec: 'FIG. III — SPECIALIZATION TAXONOMY',
+        prereq: 'FIG. II — PREREQUISITE & PROOF DAG',
+        spec: 'FIG. III — SPECIALIZATION TREE',
         equiv: 'FIG. IV — EQUIVALENCE & CHARACTERIZATION CLUSTERS',
     };
 
@@ -38,22 +27,15 @@
         kind: '',
         search: '',
         hideIsolated: true,
-        showClusterHalos: true,
-        layoutMode: 'auto',
-        spacing: 1.6,
-        stemLength: 135,
-        labelMode: 'auto',
-        edgeLabelMode: 'focus',
         selectedId: null,
         graphData: { nodes: [], edges: [], equivalence_clusters: [], stats: { nodes: 0, edges: 0 } },
         notes: [],
-        zoomBehavior: null,
-        svgSelection: null,
-        renderedNodes: [],
-        renderedLinks: [],
-        nodeById: new Map(),
-        adjMap: new Map(),
-        zoomScale: 1,
+        network: null,
+        nodesDataset: null,
+        edgesDataset: null,
+        currentSolver: null,
+        baseNodes: [],
+        baseEdges: [],
     };
 
     /* ------------------------------------------------------------------
@@ -148,7 +130,7 @@
     };
 
     /* ------------------------------------------------------------------
-     * Botanical SVG Diagram Renderer (D3 v7)
+     * Helpers
      * ------------------------------------------------------------------ */
 
     function escapeHtml(str) {
@@ -168,457 +150,340 @@
         });
     }
 
-    function computeConnectedComponents(nodes, links) {
-        const adj = new Map(nodes.map((n) => [n.id, new Set()]));
-        links.forEach((l) => {
-            adj.get(l.sourceNode.id)?.add(l.targetNode.id);
-            adj.get(l.targetNode.id)?.add(l.sourceNode.id);
+    function computeNodeDepths(nodes, edges) {
+        const outgoing = new Map(nodes.map((n) => [n.id, []]));
+        edges.forEach((e) => {
+            if (outgoing.has(e.source)) outgoing.get(e.source).push(e.target);
         });
-        const visited = new Set();
-        const comps = [];
-        nodes.forEach((n) => {
-            if (visited.has(n.id)) return;
-            const comp = [];
-            const queue = [n.id];
-            visited.add(n.id);
-            while (queue.length) {
-                const cur = queue.shift();
-                comp.push(cur);
-                (adj.get(cur) || []).forEach((nxt) => {
-                    if (!visited.has(nxt)) {
-                        visited.add(nxt);
-                        queue.push(nxt);
-                    }
-                });
+        const depths = new Map();
+        const visiting = new Set();
+        function depthOf(id) {
+            if (depths.has(id)) return depths.get(id);
+            if (visiting.has(id)) return 0;
+            visiting.add(id);
+            let d = 0;
+            for (const t of outgoing.get(id) || []) {
+                d = Math.max(d, 1 + depthOf(t));
             }
-            comps.push(comp);
-        });
-        comps.sort((a, b) => b.length - a.length);
-        return { comps, adj };
-    }
-
-    function computeStemDepths(nodes, edges) {
-        const depth = new Map(nodes.map((n) => [n.id, 0]));
-        for (let iter = 0; iter < Math.min(nodes.length, 40); iter++) {
-            let changed = false;
-            edges.forEach((e) => {
-                const dSrc = depth.get(e.sourceNode.id) ?? 0;
-                const dTgt = depth.get(e.targetNode.id) ?? 0;
-                if (dSrc <= dTgt) {
-                    depth.set(e.sourceNode.id, dTgt + 1);
-                    changed = true;
-                }
-            });
-            if (!changed) break;
+            visiting.delete(id);
+            depths.set(id, d);
+            return d;
         }
-        return depth;
+        nodes.forEach((n) => depthOf(n.id));
+        return depths;
     }
 
-    function drawBotanicalGlyph(group, kind, degree) {
-        const color = PIGMENT_BY_KIND[kind] || PIGMENT_BY_KIND.Object;
-        const scale = Math.min(1.55, 0.92 + Math.sqrt(degree || 0) * 0.16);
-        const g = group.append('g').attr('transform', `scale(${scale.toFixed(2)})`);
+    function depthFillColor(t) {
+        // Warm vellum (#f4ecda) at foundational roots -> soft hellebore rose (#d9b5b8) at higher theorems
+        const c = Math.max(0, Math.min(1, t));
+        const r = Math.round(244 + (217 - 244) * c);
+        const g = Math.round(236 + (181 - 236) * c);
+        const b = Math.round(218 + (184 - 218) * c);
+        return `rgb(${r}, ${g}, ${b})`;
+    }
 
-        if (kind === 'Statement') {
-            if (degree >= 4) {
-                // Hellebore 5-petal halo for major theorems
-                for (let i = 0; i < 5; i++) {
-                    const angle = i * 72 - 90;
-                    g.append('ellipse')
-                        .attr('cx', 0).attr('cy', -9)
-                        .attr('rx', 4.5).attr('ry', 7.5)
-                        .attr('transform', `rotate(${angle})`)
-                        .attr('fill', color).attr('fill-opacity', 0.14)
-                        .attr('stroke', color).attr('stroke-width', 0.9);
-                }
-            }
-            g.append('circle').attr('r', 10.5).attr('fill', '#fbf8ef').attr('stroke', color).attr('stroke-width', 1.6);
-            g.append('circle').attr('r', 5.2).attr('fill', color).attr('fill-opacity', 0.85);
-            [0, 90, 180, 270].forEach((deg) => {
-                const rad = (deg * Math.PI) / 180;
-                g.append('line')
-                    .attr('x1', Math.cos(rad) * 8).attr('y1', Math.sin(rad) * 8)
-                    .attr('x2', Math.cos(rad) * 13).attr('y2', Math.sin(rad) * 13)
-                    .attr('stroke', color).attr('stroke-width', 1.1);
-            });
-        } else if (kind === 'Definition') {
-            g.append('path')
-                .attr('d', 'M0,-12 C8,-6 8,6 0,12 C-8,6 -8,-6 0,-12 Z')
-                .attr('fill', color).attr('fill-opacity', 0.2)
-                .attr('stroke', color).attr('stroke-width', 1.6);
-            g.append('line').attr('x1', 0).attr('y1', -9).attr('x2', 0).attr('y2', 9).attr('stroke', color).attr('stroke-width', 1);
-        } else if (kind === 'Proof') {
-            g.append('rect')
-                .attr('x', -8).attr('y', -8).attr('width', 16).attr('height', 16)
-                .attr('fill', color).attr('fill-opacity', 0.18).attr('stroke', color).attr('stroke-width', 1.5);
-        } else if (kind === 'Method') {
-            g.append('polygon')
-                .attr('points', '0,-11 9.5,-5 9.5,5 0,11 -9.5,5 -9.5,-5')
-                .attr('fill', color).attr('fill-opacity', 0.18).attr('stroke', color).attr('stroke-width', 1.5);
-        } else if (kind === 'Formula') {
-            g.append('rect')
-                .attr('x', -11).attr('y', -7).attr('width', 22).attr('height', 14).attr('rx', 6)
-                .attr('fill', color).attr('fill-opacity', 0.18).attr('stroke', color).attr('stroke-width', 1.5);
-        } else if (kind === 'Example') {
-            g.append('circle')
-                .attr('r', 8.5).attr('fill', '#fbf8ef').attr('stroke', color).attr('stroke-width', 1.5).attr('stroke-dasharray', '3 2');
-        } else {
-            g.append('circle').attr('r', 9).attr('fill', '#fbf8ef').attr('stroke', color).attr('stroke-width', 1.6);
-            g.append('circle').attr('r', 3.4).attr('fill', color);
+    function buildPhysicsOptions(solver, springLength, physicsEnabled) {
+        if (solver === 'barnesHut') {
+            return {
+                enabled: physicsEnabled,
+                stabilization: { iterations: 180, fit: true },
+                solver: 'barnesHut',
+                barnesHut: {
+                    gravitationalConstant: -14000,
+                    centralGravity: 0.08,
+                    springLength,
+                    springConstant: 0.04,
+                    damping: 0.14,
+                    avoidOverlap: 0.85,
+                },
+            };
         }
-    }
-
-    function stemPath(d) {
-        const sx = d.sourceNode.x;
-        const sy = d.sourceNode.y;
-        const tx = d.targetNode.x;
-        const ty = d.targetNode.y;
-        const mx = (sx + tx) / 2;
-        const my = (sy + ty) / 2;
-        const dx = tx - sx;
-        const dy = ty - sy;
-        const bend = 0.16;
-        return `M${sx},${sy} Q${mx - dy * bend},${my + dx * bend} ${tx},${ty}`;
-    }
-
-    function stemMidpoint(d) {
-        const sx = d.sourceNode.x;
-        const sy = d.sourceNode.y;
-        const tx = d.targetNode.x;
-        const ty = d.targetNode.y;
-        const mx = (sx + tx) / 2;
-        const my = (sy + ty) / 2;
-        const dx = tx - sx;
-        const dy = ty - sy;
-        return { x: mx - dy * 0.08, y: my + dx * 0.08 };
-    }
-
-    function hullPath(points, pad = 28) {
-        if (!points.length) return '';
-        let expanded = [];
-        points.forEach(([x, y]) => {
-            expanded.push([x - pad, y - pad], [x + pad, y - pad], [x + pad, y + pad], [x - pad, y + pad]);
-        });
-        const hull = d3.polygonHull(expanded);
-        if (!hull) return '';
-        return d3.line().curve(d3.curveCatmullRomClosed.alpha(0.65))(hull);
-    }
-
-    function fitToPlate(animate = true) {
-        const nodes = state.renderedNodes;
-        if (!nodes.length || !state.svgSelection || !state.zoomBehavior) return;
-        const container = document.getElementById('plate-container');
-        const width = container.clientWidth || 820;
-        const height = container.clientHeight || 540;
-        const xs = nodes.map((n) => n.x);
-        const ys = nodes.map((n) => n.y);
-        const minX = Math.min(...xs) - 70;
-        const maxX = Math.max(...xs) + 70;
-        const minY = Math.min(...ys) - 70;
-        const maxY = Math.max(...ys) + 70;
-        const spanW = Math.max(120, maxX - minX);
-        const spanH = Math.max(120, maxY - minY);
-        const scale = Math.min(1.35, Math.max(0.22, Math.min(width / spanW, height / spanH) * 0.88));
-        const tx = width / 2 - ((minX + maxX) / 2) * scale;
-        const ty = height / 2 - ((minY + maxY) / 2) * scale;
-        const transform = d3.zoomIdentity.translate(tx, ty).scale(scale);
-        if (animate) {
-            state.svgSelection.transition().duration(320).call(state.zoomBehavior.transform, transform);
-        } else {
-            state.svgSelection.call(state.zoomBehavior.transform, transform);
+        if (solver === 'repulsion') {
+            return {
+                enabled: physicsEnabled,
+                stabilization: { iterations: 150, fit: true },
+                solver: 'repulsion',
+                repulsion: {
+                    nodeDistance: springLength,
+                    centralGravity: 0.05,
+                    springLength,
+                    springConstant: 0.05,
+                    damping: 0.12,
+                },
+            };
         }
+        if (solver === 'hierarchical') {
+            return {
+                enabled: physicsEnabled,
+                stabilization: { iterations: 150, fit: true },
+                solver: 'hierarchicalRepulsion',
+                hierarchicalRepulsion: {
+                    nodeDistance: springLength,
+                    centralGravity: 0.0,
+                    springLength,
+                    springConstant: 0.01,
+                    damping: 0.12,
+                    avoidOverlap: 1,
+                },
+            };
+        }
+        return {
+            enabled: physicsEnabled,
+            stabilization: { iterations: 150, fit: true },
+            solver: 'forceAtlas2Based',
+            forceAtlas2Based: {
+                gravitationalConstant: -65,
+                centralGravity: 0.008,
+                springLength,
+                springConstant: 0.06,
+                damping: 0.4,
+                avoidOverlap: 1,
+            },
+        };
     }
 
-    function panToSpecimen(id) {
-        const node = state.nodeById.get(id);
-        if (!node || !state.svgSelection || !state.zoomBehavior) return;
-        const container = document.getElementById('plate-container');
-        const width = container.clientWidth || 820;
-        const height = container.clientHeight || 540;
-        const scale = Math.max(state.zoomScale, 1.35);
-        const transform = d3.zoomIdentity.translate(width / 2 - node.x * scale, height / 2 - node.y * scale).scale(scale);
-        state.svgSelection.transition().duration(350).call(state.zoomBehavior.transform, transform);
+    function updateGraphRuntimeOptions() {
+        if (!state.network) return;
+        const solver = document.getElementById('graph-layout-solver')?.value || 'forceAtlas2Based';
+        const springLength = parseInt(document.getElementById('graph-spring-length')?.value || '220', 10);
+        const physicsEnabled = document.getElementById('graph-physics-toggle')?.checked ?? true;
+        state.network.setOptions({ physics: buildPhysicsOptions(solver, springLength, physicsEnabled) });
     }
 
-    function applyFocusHighlight(focusId) {
-        const svg = state.svgSelection;
-        if (!svg) return;
+    function applyHighlightFilter() {
+        if (!state.nodesDataset || !state.edgesDataset) return;
         const term = state.search.trim().toLowerCase();
-        const activeId = focusId || state.selectedId;
-        const neighbors = activeId ? (state.adjMap.get(activeId) || new Set()) : null;
+        const activeId = state.selectedId;
 
-        svg.selectAll('.specimen-node').each(function (d) {
-            const el = d3.select(this);
-            const isSelected = d.id === state.selectedId;
-            const isFocused = activeId && (d.id === activeId || neighbors.has(d.id));
-            const matchesSearch = !term || d.label.toLowerCase().includes(term);
-            const dimmed = (activeId && !isFocused) || (term && !matchesSearch);
-            el.classed('selected', isSelected)
-              .classed('focused', Boolean(isFocused))
-              .classed('dimmed', Boolean(dimmed));
+        const neighborIds = new Set();
+        if (activeId) {
+            neighborIds.add(activeId);
+            state.baseEdges.forEach((e) => {
+                if (e.from === activeId) neighborIds.add(e.to);
+                if (e.to === activeId) neighborIds.add(e.from);
+            });
+        }
+
+        const nodeUpdates = state.baseNodes.map((n) => {
+            const matchesSearch = !term || n._rawLabel.toLowerCase().includes(term);
+            const inFocus = !activeId || neighborIds.has(n.id);
+            const dim = !matchesSearch || !inFocus;
+            return {
+                id: n.id,
+                color: dim
+                    ? { background: '#efe9da', border: '#c7baa2', highlight: n._baseColor.highlight }
+                    : n._baseColor,
+                font: dim ? { color: '#b5a895', size: n._fontSize } : { color: '#2a211b', size: n._fontSize },
+            };
         });
 
-        svg.selectAll('.stem-edge').each(function (d) {
-            const el = d3.select(this);
-            const incident = activeId && (d.sourceNode.id === activeId || d.targetNode.id === activeId);
-            el.classed('focused', Boolean(incident))
-              .classed('dimmed', Boolean(activeId && !incident));
+        const edgeUpdates = state.baseEdges.map((e) => {
+            const incident = !activeId || e.from === activeId || e.to === activeId;
+            return {
+                id: e.id,
+                color: incident ? e._baseColor : { color: 'rgba(182, 165, 132, 0.18)', highlight: '#8b3d52' },
+                width: activeId && incident ? 2.2 : e._baseWidth,
+            };
         });
 
-        svg.selectAll('.stem-label').classed('visible', (d) => {
-            if (state.edgeLabelMode === 'hidden') return false;
-            if (state.edgeLabelMode === 'always') return true;
-            return Boolean(activeId && (d.sourceNode.id === activeId || d.targetNode.id === activeId));
-        });
+        state.nodesDataset.update(nodeUpdates);
+        state.edgesDataset.update(edgeUpdates);
     }
 
-    function renderBotanicalPlate(data) {
-        const container = document.getElementById('plate-container');
-        const svg = d3.select('#atlas-svg');
-        svg.selectAll('*').remove();
+    /* ------------------------------------------------------------------
+     * Vis.js Graph Renderer
+     * ------------------------------------------------------------------ */
 
-        const tooltip = document.getElementById('plate-tooltip');
+    function renderGraph(data) {
+        const container = document.getElementById('vis-graph-canvas');
         const emptyEl = document.getElementById('atlas-empty');
+        if (!container) return;
+
         document.getElementById('plate-fig-label').textContent = PROJECTION_TITLES[state.projection] || PROJECTION_TITLES.all;
 
-        // Compute degree across current edges before optional isolate filtering.
-        const rawDegree = new Map();
+        const degreeMap = new Map();
         data.edges.forEach((e) => {
-            rawDegree.set(e.source, (rawDegree.get(e.source) || 0) + 1);
-            rawDegree.set(e.target, (rawDegree.get(e.target) || 0) + 1);
+            degreeMap.set(e.source, (degreeMap.get(e.source) || 0) + 1);
+            degreeMap.set(e.target, (degreeMap.get(e.target) || 0) + 1);
         });
 
         let filteredNodes = data.nodes;
         if (state.hideIsolated && data.edges.length > 0) {
-            filteredNodes = data.nodes.filter((n) => (rawDegree.get(n.id) || 0) > 0);
+            filteredNodes = data.nodes.filter((n) => (degreeMap.get(n.id) || 0) > 0);
         }
 
-        const totalAll = data.nodes.length;
-        const hiddenIso = totalAll - filteredNodes.length;
+        const hiddenIso = data.nodes.length - filteredNodes.length;
         document.getElementById('plate-counts').textContent =
-            `${filteredNodes.length} specimens · ${data.edges.length} stems${hiddenIso > 0 ? ` (${hiddenIso} isolated hidden)` : ''}`;
+            `${filteredNodes.length} concepts · ${data.edges.length} edges${hiddenIso > 0 ? ` (${hiddenIso} isolated hidden)` : ''}`;
 
         if (!filteredNodes.length) {
-            state.renderedNodes = [];
-            state.renderedLinks = [];
+            if (state.network) {
+                state.network.destroy();
+                state.network = null;
+            }
             emptyEl.hidden = false;
             return;
         }
         emptyEl.hidden = true;
 
-        const width = container.clientWidth || 820;
-        const height = container.clientHeight || 540;
-        const defs = svg.append('defs');
+        const solver = document.getElementById('graph-layout-solver')?.value || 'forceAtlas2Based';
+        const springLength = parseInt(document.getElementById('graph-spring-length')?.value || '220', 10);
+        const baseNodeSize = parseInt(document.getElementById('graph-node-scale')?.value || '12', 10);
+        const showNodeLabels = document.getElementById('graph-node-labels')?.checked ?? true;
+        const showEdgeLabels = document.getElementById('graph-edge-labels')?.checked ?? false;
+        const physicsEnabled = document.getElementById('graph-physics-toggle')?.checked ?? true;
 
-        defs.append('marker')
-            .attr('id', 'stem-arrow')
-            .attr('viewBox', '0 -4 8 8')
-            .attr('refX', 18)
-            .attr('refY', 0)
-            .attr('markerWidth', 5.5)
-            .attr('markerHeight', 5.5)
-            .attr('orient', 'auto')
-            .append('path')
-            .attr('d', 'M0,-3.5 L8,0 L0,3.5 Z')
-            .attr('fill', '#6e5e4e');
+        const depths = computeNodeDepths(filteredNodes, data.edges);
+        const maxDepth = Math.max(1, ...depths.values());
 
-        const root = svg.append('g').attr('class', 'plate-viewport');
-        const zoom = d3.zoom().scaleExtent([0.18, 3.2]).on('zoom', (ev) => {
-            state.zoomScale = ev.transform.k;
-            root.attr('transform', ev.transform);
-            root.selectAll('.specimen-label.quiet')
-                .style('opacity', ev.transform.k >= 1.15 ? 0.92 : null);
+        const nodeIds = new Set(filteredNodes.map((n) => n.id));
+        state.baseNodes = filteredNodes.map((n) => {
+            const deg = degreeMap.get(n.id) || 0;
+            const t = (depths.get(n.id) || 0) / maxDepth;
+            const border = PIGMENT_BY_KIND[n.kind] || PIGMENT_BY_KIND.Object;
+            const fill = depthFillColor(t);
+            const baseColor = {
+                background: fill,
+                border,
+                highlight: { background: '#efe3c8', border: '#2a211b' },
+                hover: { background: '#efe3c8', border: '#2a211b' },
+            };
+            const fontSize = Math.max(11, Math.round(baseNodeSize * 0.95));
+            const label = showNodeLabels
+                ? (n.label.length > 28 ? `${n.label.slice(0, 26)}…` : n.label)
+                : '';
+            return {
+                id: n.id,
+                label,
+                _rawLabel: n.label,
+                _baseColor: baseColor,
+                _fontSize: fontSize,
+                title: `${n.label} (${n.kind}${n.role ? ` / ${n.role}` : ''})\n${n.description || ''}`,
+                shape: 'dot',
+                size: baseNodeSize + Math.min(18, deg * 1.8),
+                borderWidth: 2.2,
+                color: baseColor,
+                font: {
+                    color: '#2a211b',
+                    size: fontSize,
+                    face: 'Cormorant Garamond, Georgia, serif',
+                    strokeWidth: 3,
+                    strokeColor: '#fbf8ef',
+                },
+            };
         });
-        svg.call(zoom);
-        svg.on('click', (ev) => {
-            if (ev.target.id === 'atlas-svg') {
+
+        state.baseEdges = data.edges
+            .filter((e) => nodeIds.has(e.source) && nodeIds.has(e.target))
+            .map((e, idx) => {
+                const isEquiv = e.relation === 'EQUIVALENT_TO';
+                const isSpec = e.family === 'spec';
+                const baseColor = isEquiv
+                    ? { color: 'rgba(139, 61, 82, 0.7)', highlight: '#8b3d52' }
+                    : isSpec
+                        ? { color: 'rgba(77, 107, 71, 0.65)', highlight: '#4d6b47' }
+                        : { color: 'rgba(110, 94, 78, 0.52)', highlight: '#2a211b' };
+                return {
+                    id: `e_${idx}`,
+                    from: e.source,
+                    to: e.target,
+                    label: showEdgeLabels ? e.relation : '',
+                    _baseColor: baseColor,
+                    _baseWidth: 1.3,
+                    arrows: isEquiv ? '' : { to: { enabled: true, scaleFactor: 0.65 } },
+                    dashes: isEquiv,
+                    color: baseColor,
+                    width: 1.3,
+                    font: {
+                        color: '#5e5045',
+                        size: 9.5,
+                        face: 'JetBrains Mono, monospace',
+                        strokeWidth: 2.5,
+                        strokeColor: '#fbf8ef',
+                        align: 'middle',
+                    },
+                };
+            });
+
+        if (state.network && state.currentSolver === solver) {
+            state.nodesDataset.clear();
+            state.edgesDataset.clear();
+            state.nodesDataset.add(state.baseNodes);
+            state.edgesDataset.add(state.baseEdges);
+            updateGraphRuntimeOptions();
+            applyHighlightFilter();
+            return;
+        }
+
+        state.currentSolver = solver;
+        if (state.network) {
+            try { state.network.destroy(); } catch (_e) {}
+        }
+
+        state.nodesDataset = new vis.DataSet(state.baseNodes);
+        state.edgesDataset = new vis.DataSet(state.baseEdges);
+
+        const options = {
+            interaction: {
+                hover: true,
+                tooltipDelay: 140,
+                hideEdgesOnDrag: true,
+                hideEdgesOnZoom: true,
+            },
+            edges: {
+                smooth: { enabled: true, type: 'continuous', roundness: 0.15 },
+            },
+            layout: solver === 'hierarchical'
+                ? {
+                    hierarchical: {
+                        direction: 'DU',
+                        sortMethod: 'directed',
+                        levelSeparation: springLength,
+                        nodeSpacing: springLength,
+                    },
+                }
+                : { improvedLayout: false },
+            physics: buildPhysicsOptions(solver, springLength, physicsEnabled),
+        };
+
+        state.network = new vis.Network(
+            container,
+            { nodes: state.nodesDataset, edges: state.edgesDataset },
+            options
+        );
+
+        state.network.on('click', (params) => {
+            if (params.nodes && params.nodes.length > 0) {
+                selectSpecimen(params.nodes[0]);
+            } else {
                 state.selectedId = null;
-                applyFocusHighlight(null);
+                applyHighlightFilter();
             }
         });
-        state.zoomBehavior = zoom;
-        state.svgSelection = svg;
 
-        const nodes = filteredNodes.map((n) => ({ ...n, degree: rawDegree.get(n.id) || 0 }));
-        const nodeById = new Map(nodes.map((n) => [n.id, n]));
-        const links = data.edges
-            .filter((e) => nodeById.has(e.source) && nodeById.has(e.target))
-            .map((e) => ({ ...e, sourceNode: nodeById.get(e.source), targetNode: nodeById.get(e.target) }));
-
-        const { comps, adj } = computeConnectedComponents(nodes, links);
-        state.nodeById = nodeById;
-        state.adjMap = adj;
-        state.renderedNodes = nodes;
-        state.renderedLinks = links;
-
-        const isTreeLayout = state.layoutMode === 'tree' ||
-            (state.layoutMode === 'auto' && (state.projection === 'prereq' || state.projection === 'spec'));
-        if (isTreeLayout) {
-            const depths = computeStemDepths(nodes, links);
-            const layers = new Map();
-            let maxD = 0;
-            nodes.forEach((n) => {
-                const d = depths.get(n.id) || 0;
-                maxD = Math.max(maxD, d);
-                if (!layers.has(d)) layers.set(d, []);
-                layers.get(d).push(n);
-            });
-            const rowGap = Math.round(95 * state.spacing);
-            const colGap = Math.round(105 * state.spacing);
-            layers.forEach((layerNodes, d) => {
-                layerNodes.sort((a, b) => b.degree - a.degree || a.label.localeCompare(b.label));
-                const y = (maxD - d) * rowGap;
-                const rowWidth = (layerNodes.length - 1) * colGap;
-                layerNodes.forEach((n, idx) => {
-                    n.x = -rowWidth / 2 + idx * colGap;
-                    n.y = y;
-                });
-            });
-        } else {
-            // Cluster-aware radial seeding with generous botanical spacing.
-            const compCount = Math.max(1, comps.length);
-            comps.forEach((compIds, ci) => {
-                const angle = (ci / compCount) * Math.PI * 2;
-                const radius = ci === 0 ? 0 : (340 + Math.sqrt(ci) * 190) * state.spacing;
-                const cx = Math.cos(angle) * radius;
-                const cy = Math.sin(angle) * radius;
-                compIds.forEach((id, idx) => {
-                    const n = nodeById.get(id);
-                    const subA = (idx / Math.max(1, compIds.length)) * Math.PI * 2;
-                    const subR = (45 + Math.sqrt(idx) * 38) * state.spacing;
-                    n.x = cx + Math.cos(subA) * subR;
-                    n.y = cy + Math.sin(subA) * subR;
-                });
-            });
-
-            const sim = d3.forceSimulation(nodes)
-                .force('link', d3.forceLink(links).id((d) => d.id).distance(state.stemLength).strength(0.65))
-                .force('charge', d3.forceManyBody().strength(-420 * state.spacing).distanceMax(520 * state.spacing))
-                .force('collision', d3.forceCollide().radius((d) => (30 + Math.sqrt(d.degree) * 5) * state.spacing))
-                .stop();
-            for (let i = 0; i < 260; i++) sim.tick();
-        }
-
-        // 1. Cluster Watercolor Halos
-        const haloLayer = root.append('g').attr('class', 'halo-layer');
-        const clusterGroups = state.projection === 'equiv' && data.equivalence_clusters?.length
-            ? data.equivalence_clusters.filter((c) => c.some((id) => nodeById.has(id)))
-            : comps.filter((c) => c.length >= 3);
-
-        function redrawHalos() {
-            haloLayer.selectAll('*').remove();
-            if (!state.showClusterHalos) return;
-            clusterGroups.slice(0, 12).forEach((compIds, idx) => {
-                const pts = compIds
-                    .map((id) => nodeById.get(id))
-                    .filter(Boolean)
-                    .map((n) => [n.x, n.y]);
-                if (pts.length < 2) return;
-                const tint = CLUSTER_TINTS[idx % CLUSTER_TINTS.length];
-                haloLayer.append('path')
-                    .attr('class', 'cluster-hull')
-                    .attr('fill', tint)
-                    .attr('stroke', tint)
-                    .attr('d', hullPath(pts, 32));
-                const minY = Math.min(...pts.map((p) => p[1])) - 38;
-                const avgX = pts.reduce((acc, p) => acc + p[0], 0) / pts.length;
-                const label = `Cluster ${ROMAN[idx] || (idx + 1)} (${pts.length})`;
-                haloLayer.append('text')
-                    .attr('class', 'cluster-caption')
-                    .attr('x', avgX)
-                    .attr('y', minY)
-                    .attr('text-anchor', 'middle')
-                    .text(label);
-            });
-        }
-        redrawHalos();
-
-        // 2. Curved Botanical Stems & Relation Labels
-        const linkLayer = root.append('g');
-        const linkPaths = linkLayer.selectAll('path')
-            .data(links)
-            .join('path')
-            .attr('class', (d) => `stem-edge ${d.family || ''}`)
-            .attr('marker-end', (d) => (d.relation === 'EQUIVALENT_TO' ? null : 'url(#stem-arrow)'))
-            .attr('d', stemPath);
-
-        const linkLabels = linkLayer.selectAll('text')
-            .data(links)
-            .join('text')
-            .attr('class', 'stem-label')
-            .attr('text-anchor', 'middle')
-            .attr('x', (d) => stemMidpoint(d).x)
-            .attr('y', (d) => stemMidpoint(d).y)
-            .text((d) => d.relation);
-
-        // 3. Specimen Nodes
-        const quietThreshold = state.labelMode === 'all'
-            ? 0
-            : state.labelMode === 'focus'
-                ? Infinity
-                : (nodes.length > 40 ? 3 : 0);
-        const nodeLayer = root.append('g');
-        const drag = d3.drag()
-            .on('drag', function (ev, d) {
-                d.x = ev.x;
-                d.y = ev.y;
-                d3.select(this).attr('transform', `translate(${d.x},${d.y})`);
-                linkPaths.attr('d', stemPath);
-                linkLabels
-                    .attr('x', (l) => stemMidpoint(l).x)
-                    .attr('y', (l) => stemMidpoint(l).y);
-                redrawHalos();
-            });
-
-        const nodeGroups = nodeLayer.selectAll('g')
-            .data(nodes)
-            .join('g')
-            .attr('class', 'specimen-node')
-            .attr('transform', (d) => `translate(${d.x},${d.y})`)
-            .call(drag)
-            .on('mouseenter', (ev, d) => {
-                applyFocusHighlight(d.id);
-                const rect = container.getBoundingClientRect();
-                tooltip.innerHTML = `
-                    <div class="tt-title">${escapeHtml(d.label)}</div>
-                    <div class="tt-meta">${escapeHtml(d.kind)}${d.role ? ` · ${escapeHtml(d.role)}` : ''}${d.msc_code ? ` · MSC ${escapeHtml(d.msc_code)}` : ''} · ${d.degree} stems</div>
-                    <div>${escapeHtml((d.description || '').slice(0, 140))}</div>
-                `;
-                tooltip.hidden = false;
-                tooltip.style.left = `${Math.min(rect.width - 275, Math.max(12, ev.clientX - rect.left + 14))}px`;
-                tooltip.style.top = `${Math.min(rect.height - 110, Math.max(36, ev.clientY - rect.top - 10))}px`;
-            })
-            .on('mouseleave', () => {
-                tooltip.hidden = true;
-                applyFocusHighlight(null);
-            })
-            .on('click', (ev, d) => {
-                ev.stopPropagation();
-                selectSpecimen(d.id);
-            });
-
-        nodeGroups.each(function (d) {
-            drawBotanicalGlyph(d3.select(this), d.kind, d.degree);
+        state.network.once('stabilizationIterationsDone', () => {
+            if (!state.network) return;
+            state.network.fit({ animation: { duration: 550, easingFunction: 'easeInOutQuad' } });
+            const currentPhysics = document.getElementById('graph-physics-toggle')?.checked ?? true;
+            state.network.setOptions({ physics: { enabled: currentPhysics } });
         });
 
-        nodeGroups.append('text')
-            .attr('class', (d) => `specimen-label${d.degree < quietThreshold ? ' quiet' : ''}`)
-            .attr('y', (d) => 21 + Math.min(6, Math.sqrt(d.degree) * 2))
-            .attr('text-anchor', 'middle')
-            .text((d) => (d.label.length > 26 ? `${d.label.slice(0, 24)}…` : d.label));
-
-        fitToPlate(false);
-        applyFocusHighlight(null);
+        applyHighlightFilter();
     }
 
     /* ------------------------------------------------------------------
      * Specimen Inspector, Note Reader, Curation Queue & Drawer
      * ------------------------------------------------------------------ */
 
-    async function selectSpecimen(id, { pan = false } = {}) {
+    async function selectSpecimen(id, { focus = false } = {}) {
         state.selectedId = id;
-        applyFocusHighlight(id);
-        if (pan) panToSpecimen(id);
+        applyHighlightFilter();
+        if (focus && state.network) {
+            state.network.focus(id, {
+                scale: 1.25,
+                animation: { duration: 450, easingFunction: 'easeInOutQuad' },
+            });
+        }
 
         const detail = await DataSource.getConcept(id);
         if (!detail) return;
@@ -661,9 +526,9 @@
             ...detail.outgoing_edges.map((e) => `<li>→ <span class="mono-dim">${escapeHtml(e.relation)}</span> <button class="neighbor-btn" data-cid="${escapeHtml(e.other_id)}">${escapeHtml(e.other_label)}</button></li>`),
             ...detail.incoming_edges.map((e) => `<li>← <span class="mono-dim">${escapeHtml(e.relation)}</span> <button class="neighbor-btn" data-cid="${escapeHtml(e.other_id)}">${escapeHtml(e.other_label)}</button></li>`),
         ];
-        edgesEl.innerHTML = allEdges.length ? allEdges.join('') : '<li class="mono-dim">Isolated specimen</li>';
+        edgesEl.innerHTML = allEdges.length ? allEdges.join('') : '<li class="mono-dim">Isolated concept</li>';
         edgesEl.querySelectorAll('.neighbor-btn').forEach((btn) => {
-            btn.addEventListener('click', () => selectSpecimen(btn.dataset.cid, { pan: true }));
+            btn.addEventListener('click', () => selectSpecimen(btn.dataset.cid, { focus: true }));
         });
         renderMath(document.getElementById('specimen-inspector'));
     }
@@ -671,7 +536,7 @@
     async function refreshAtlas() {
         const data = await DataSource.getGraph(state.projection, state.course, state.kind);
         state.graphData = data;
-        renderBotanicalPlate(data);
+        renderGraph(data);
     }
 
     async function refreshHealthAndCourses() {
@@ -684,7 +549,7 @@
 
         const prereqOk = health?.is_dag?.prereq ? 'OK' : 'CYCLES';
         document.getElementById('health-pill').textContent =
-            `DAG: ${prereqOk} · ${health.nodes || 0} specimens · ${health.edges || 0} stems`;
+            `DAG: ${prereqOk} · ${health.nodes || 0} concepts · ${health.edges || 0} edges`;
 
         const courseOptions = ['<option value="">All Courses</option>']
             .concat((coursesData.courses || []).map((c) => `<option value="${escapeHtml(c.name)}">${escapeHtml(c.name)} (${c.note_count})</option>`))
@@ -808,43 +673,47 @@
         });
         document.getElementById('search-specimen').addEventListener('input', (ev) => {
             state.search = ev.target.value;
-            applyFocusHighlight(null);
+            applyHighlightFilter();
         });
         document.getElementById('toggle-hide-isolated').addEventListener('change', (ev) => {
             state.hideIsolated = ev.target.checked;
-            renderBotanicalPlate(state.graphData);
-        });
-        document.getElementById('toggle-cluster-halos').addEventListener('change', (ev) => {
-            state.showClusterHalos = ev.target.checked;
-            renderBotanicalPlate(state.graphData);
+            renderGraph(state.graphData);
         });
         document.getElementById('btn-customize').addEventListener('click', () => {
             const bar = document.getElementById('customize-bar');
             bar.hidden = !bar.hidden;
         });
-        document.getElementById('ctrl-layout').addEventListener('change', (ev) => {
-            state.layoutMode = ev.target.value;
-            renderBotanicalPlate(state.graphData);
+
+        document.getElementById('graph-layout-solver').addEventListener('change', () => {
+            renderGraph(state.graphData);
         });
-        document.getElementById('ctrl-spacing').addEventListener('input', (ev) => {
-            state.spacing = parseFloat(ev.target.value);
-            document.getElementById('val-spacing').textContent = `${state.spacing.toFixed(1)}x`;
-            renderBotanicalPlate(state.graphData);
+        document.getElementById('graph-spring-length').addEventListener('input', (ev) => {
+            document.getElementById('graph-spring-val').textContent = `${ev.target.value}px`;
+            updateGraphRuntimeOptions();
         });
-        document.getElementById('ctrl-stem').addEventListener('input', (ev) => {
-            state.stemLength = parseInt(ev.target.value, 10);
-            document.getElementById('val-stem').textContent = String(state.stemLength);
-            renderBotanicalPlate(state.graphData);
+        document.getElementById('graph-node-scale').addEventListener('input', (ev) => {
+            document.getElementById('graph-node-scale-val').textContent = `${ev.target.value}px`;
+            renderGraph(state.graphData);
         });
-        document.getElementById('ctrl-labels').addEventListener('change', (ev) => {
-            state.labelMode = ev.target.value;
-            renderBotanicalPlate(state.graphData);
+        document.getElementById('graph-node-labels').addEventListener('change', () => {
+            renderGraph(state.graphData);
         });
-        document.getElementById('ctrl-edge-labels').addEventListener('change', (ev) => {
-            state.edgeLabelMode = ev.target.value;
-            applyFocusHighlight(null);
+        document.getElementById('graph-edge-labels').addEventListener('change', () => {
+            renderGraph(state.graphData);
         });
-        document.getElementById('btn-reset-zoom').addEventListener('click', () => fitToPlate(true));
+        document.getElementById('graph-physics-toggle').addEventListener('change', (ev) => {
+            const active = ev.target.checked;
+            document.getElementById('physics-toggle-status').textContent = active ? 'Physics: Active' : 'Physics: Frozen';
+            if (state.network) {
+                state.network.setOptions({ physics: { enabled: active } });
+            }
+        });
+
+        document.getElementById('btn-reset-zoom').addEventListener('click', () => {
+            if (state.network) {
+                state.network.fit({ animation: { duration: 600, easingFunction: 'easeInOutQuad' } });
+            }
+        });
         document.getElementById('notes-course-filter').addEventListener('change', (ev) => {
             renderNotesList(ev.target.value);
         });

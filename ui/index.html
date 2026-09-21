@@ -15,9 +15,9 @@
     <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js"></script>
 
-    <!-- Marked + D3 v7 -->
+    <!-- Marked + Vis-Network -->
     <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/d3@7/dist/d3.min.js"></script>
+    <script src="https://unpkg.com/vis-network/standalone/umd/vis-network.min.js"></script>
 
     <link rel="stylesheet" href="/static/style.css">
 </head>
@@ -79,76 +79,56 @@
                             <option value="Example">Example</option>
                         </select>
                         <input id="search-specimen" class="field-input" type="search" placeholder="Find specimen..." />
-                        <label class="toggle-pill" title="Hide unlinked specimens to focus on connected clusters">
+                        <label class="toggle-pill" title="Hide unlinked concepts to focus on connected clusters">
                             <input id="toggle-hide-isolated" type="checkbox" checked />
                             <span>Clusters only</span>
                         </label>
-                        <label class="toggle-pill" title="Draw botanical watercolor hulls around multi-node clusters">
-                            <input id="toggle-cluster-halos" type="checkbox" checked />
-                            <span>Halos</span>
-                        </label>
-                        <button id="btn-customize" class="btn-outline" title="Customize spacing, layout, and labels">Customize</button>
-                        <button id="btn-reset-zoom" class="btn-outline" title="Fit all visible specimens into plate">Fit Plate</button>
+                        <button id="btn-customize" class="btn-outline" title="Physics solver, spacing, and label controls">Customize</button>
+                        <button id="btn-reset-zoom" class="btn-outline" title="Fit graph into view">Fit Graph</button>
                     </div>
                 </div>
 
-                <!-- Compact Plate Customization Bar -->
+                <!-- Runtime Physics & Layout Customization Bar -->
                 <div id="customize-bar" class="customize-bar" hidden>
                     <label class="ctrl-item">
-                        <span>Layout</span>
-                        <select id="ctrl-layout" class="field-select">
-                            <option value="auto">Auto (by projection)</option>
-                            <option value="radial">Radial Bloom</option>
-                            <option value="tree">Layered Stem Tree</option>
+                        <span>Solver</span>
+                        <select id="graph-layout-solver" class="field-select">
+                            <option value="forceAtlas2Based" selected>Force-Atlas 2</option>
+                            <option value="barnesHut">Barnes-Hut</option>
+                            <option value="repulsion">Repulsion</option>
+                            <option value="hierarchical">Hierarchical (DAG)</option>
                         </select>
                     </label>
                     <label class="ctrl-item">
-                        <span>Spacing <em id="val-spacing">1.6x</em></span>
-                        <input id="ctrl-spacing" type="range" min="0.8" max="3.0" step="0.2" value="1.6" />
+                        <span>Spring <em id="graph-spring-val">220px</em></span>
+                        <input id="graph-spring-length" type="range" min="100" max="420" step="20" value="220" />
                     </label>
                     <label class="ctrl-item">
-                        <span>Stem Length <em id="val-stem">135</em></span>
-                        <input id="ctrl-stem" type="range" min="70" max="260" step="15" value="135" />
+                        <span>Node Size <em id="graph-node-scale-val">12px</em></span>
+                        <input id="graph-node-scale" type="range" min="8" max="28" step="2" value="12" />
                     </label>
-                    <label class="ctrl-item">
-                        <span>Specimen Labels</span>
-                        <select id="ctrl-labels" class="field-select">
-                            <option value="auto">Hubs only (auto)</option>
-                            <option value="all">All</option>
-                            <option value="focus">On hover / select</option>
-                        </select>
+                    <label class="toggle-pill">
+                        <input id="graph-node-labels" type="checkbox" checked />
+                        <span>Node Labels</span>
                     </label>
-                    <label class="ctrl-item">
+                    <label class="toggle-pill">
+                        <input id="graph-edge-labels" type="checkbox" />
                         <span>Edge Labels</span>
-                        <select id="ctrl-edge-labels" class="field-select">
-                            <option value="focus">On hover / select</option>
-                            <option value="always">Always</option>
-                            <option value="hidden">Hidden</option>
-                        </select>
+                    </label>
+                    <label class="toggle-pill">
+                        <input id="graph-physics-toggle" type="checkbox" checked />
+                        <span id="physics-toggle-status">Physics: Active</span>
                     </label>
                 </div>
 
-                <!-- Botanical Plate Frame -->
+                <!-- Graph Viewport -->
                 <div class="botanical-plate" id="plate-container">
                     <div class="plate-caption-top">
                         <span id="plate-fig-label">FIG. I — MATHEMATICAL ATLAS</span>
-                        <span id="plate-counts" class="mono-dim">0 specimens · 0 stems</span>
+                        <span id="plate-counts" class="mono-dim">0 concepts · 0 edges</span>
                     </div>
-                    <div id="plate-tooltip" class="plate-tooltip" hidden></div>
 
-                    <!-- Botanical corner sprigs -->
-                    <svg class="corner-sprig top-left" viewBox="0 0 48 48" width="40" height="40" fill="none" stroke="currentColor" stroke-width="1">
-                        <path d="M4 44 C12 28, 22 18, 42 8" />
-                        <path d="M14 30 C8 24, 9 16, 15 14 C18 20, 17 26, 14 30 Z" />
-                        <path d="M24 20 C22 12, 27 7, 33 8 C31 14, 28 18, 24 20 Z" />
-                    </svg>
-                    <svg class="corner-sprig bottom-right" viewBox="0 0 48 48" width="40" height="40" fill="none" stroke="currentColor" stroke-width="1">
-                        <path d="M4 44 C12 28, 22 18, 42 8" />
-                        <path d="M14 30 C8 24, 9 16, 15 14 C18 20, 17 26, 14 30 Z" />
-                        <path d="M24 20 C22 12, 27 7, 33 8 C31 14, 28 18, 24 20 Z" />
-                    </svg>
-
-                    <svg id="atlas-svg" aria-label="Botanical mathematical concept diagram"></svg>
+                    <div id="vis-graph-canvas" aria-label="Mathematical concept graph"></div>
 
                     <div id="atlas-empty" class="plate-empty" hidden>
                         <p class="serif-lead">No specimens pressed in this view yet.</p>

@@ -53,7 +53,7 @@ class TestPhase6BotanicalUi(IsolatedTestCase):
             home = client.get("/")
             self.assertEqual(home.status_code, 200)
             self.assertIn('<meta name="build-mode" content="live">', home.text)
-            self.assertIn('id="atlas-svg"', home.text)
+            self.assertIn('id="vis-graph-canvas"', home.text)
             self.assertNotIn("aurora", home.text.lower())
 
             css = client.get("/static/style.css")
@@ -63,7 +63,7 @@ class TestPhase6BotanicalUi(IsolatedTestCase):
 
             js = client.get("/static/app.js")
             self.assertEqual(js.status_code, 200)
-            self.assertIn("renderBotanicalPlate", js.text)
+            self.assertIn("renderGraph", js.text)
 
         out_dir = self.tmp_root / "dist_static"
         export_static_bundle(

@@ -371,15 +371,10 @@ body {
     transform: rotate(180deg);
 }
 
-#atlas-svg {
+#vis-graph-canvas {
     width: 100%;
     height: 100%;
     display: block;
-    cursor: grab;
-}
-
-#atlas-svg:active {
-    cursor: grabbing;
 }
 
 .plate-empty {
