@@ -87,8 +87,45 @@
                             <input id="toggle-cluster-halos" type="checkbox" checked />
                             <span>Halos</span>
                         </label>
+                        <button id="btn-customize" class="btn-outline" title="Customize spacing, layout, and labels">Customize</button>
                         <button id="btn-reset-zoom" class="btn-outline" title="Fit all visible specimens into plate">Fit Plate</button>
                     </div>
+                </div>
+
+                <!-- Compact Plate Customization Bar -->
+                <div id="customize-bar" class="customize-bar" hidden>
+                    <label class="ctrl-item">
+                        <span>Layout</span>
+                        <select id="ctrl-layout" class="field-select">
+                            <option value="auto">Auto (by projection)</option>
+                            <option value="radial">Radial Bloom</option>
+                            <option value="tree">Layered Stem Tree</option>
+                        </select>
+                    </label>
+                    <label class="ctrl-item">
+                        <span>Spacing <em id="val-spacing">1.6x</em></span>
+                        <input id="ctrl-spacing" type="range" min="0.8" max="3.0" step="0.2" value="1.6" />
+                    </label>
+                    <label class="ctrl-item">
+                        <span>Stem Length <em id="val-stem">135</em></span>
+                        <input id="ctrl-stem" type="range" min="70" max="260" step="15" value="135" />
+                    </label>
+                    <label class="ctrl-item">
+                        <span>Specimen Labels</span>
+                        <select id="ctrl-labels" class="field-select">
+                            <option value="auto">Hubs only (auto)</option>
+                            <option value="all">All</option>
+                            <option value="focus">On hover / select</option>
+                        </select>
+                    </label>
+                    <label class="ctrl-item">
+                        <span>Edge Labels</span>
+                        <select id="ctrl-edge-labels" class="field-select">
+                            <option value="focus">On hover / select</option>
+                            <option value="always">Always</option>
+                            <option value="hidden">Hidden</option>
+                        </select>
+                    </label>
                 </div>
 
                 <!-- Botanical Plate Frame -->

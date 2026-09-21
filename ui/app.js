@@ -39,6 +39,11 @@
         search: '',
         hideIsolated: true,
         showClusterHalos: true,
+        layoutMode: 'auto',
+        spacing: 1.6,
+        stemLength: 135,
+        labelMode: 'auto',
+        edgeLabelMode: 'focus',
         selectedId: null,
         graphData: { nodes: [], edges: [], equivalence_clusters: [], stats: { nodes: 0, edges: 0 } },
         notes: [],
@@ -360,9 +365,11 @@
               .classed('dimmed', Boolean(activeId && !incident));
         });
 
-        svg.selectAll('.stem-label').classed('visible', (d) =>
-            Boolean(activeId && (d.sourceNode.id === activeId || d.targetNode.id === activeId))
-        );
+        svg.selectAll('.stem-label').classed('visible', (d) => {
+            if (state.edgeLabelMode === 'hidden') return false;
+            if (state.edgeLabelMode === 'always') return true;
+            return Boolean(activeId && (d.sourceNode.id === activeId || d.targetNode.id === activeId));
+        });
     }
 
     function renderBotanicalPlate(data) {
@@ -444,7 +451,8 @@
         state.renderedNodes = nodes;
         state.renderedLinks = links;
 
-        const isTreeLayout = state.projection === 'prereq' || state.projection === 'spec';
+        const isTreeLayout = state.layoutMode === 'tree' ||
+            (state.layoutMode === 'auto' && (state.projection === 'prereq' || state.projection === 'spec'));
         if (isTreeLayout) {
             const depths = computeStemDepths(nodes, links);
             const layers = new Map();
@@ -455,8 +463,8 @@
                 if (!layers.has(d)) layers.set(d, []);
                 layers.get(d).push(n);
             });
-            const rowGap = 105;
-            const colGap = 115;
+            const rowGap = Math.round(95 * state.spacing);
+            const colGap = Math.round(105 * state.spacing);
             layers.forEach((layerNodes, d) => {
                 layerNodes.sort((a, b) => b.degree - a.degree || a.label.localeCompare(b.label));
                 const y = (maxD - d) * rowGap;
@@ -467,28 +475,28 @@
                 });
             });
         } else {
-            // Cluster-aware radial seeding so components bloom cleanly without tangling.
+            // Cluster-aware radial seeding with generous botanical spacing.
             const compCount = Math.max(1, comps.length);
             comps.forEach((compIds, ci) => {
                 const angle = (ci / compCount) * Math.PI * 2;
-                const radius = ci === 0 ? 0 : 260 + Math.sqrt(ci) * 145;
+                const radius = ci === 0 ? 0 : (340 + Math.sqrt(ci) * 190) * state.spacing;
                 const cx = Math.cos(angle) * radius;
                 const cy = Math.sin(angle) * radius;
                 compIds.forEach((id, idx) => {
                     const n = nodeById.get(id);
                     const subA = (idx / Math.max(1, compIds.length)) * Math.PI * 2;
-                    const subR = 30 + Math.sqrt(idx) * 28;
+                    const subR = (45 + Math.sqrt(idx) * 38) * state.spacing;
                     n.x = cx + Math.cos(subA) * subR;
                     n.y = cy + Math.sin(subA) * subR;
                 });
             });
 
             const sim = d3.forceSimulation(nodes)
-                .force('link', d3.forceLink(links).id((d) => d.id).distance(88).strength(0.75))
-                .force('charge', d3.forceManyBody().strength(-240).distanceMax(380))
-                .force('collision', d3.forceCollide().radius((d) => 22 + Math.sqrt(d.degree) * 4))
+                .force('link', d3.forceLink(links).id((d) => d.id).distance(state.stemLength).strength(0.65))
+                .force('charge', d3.forceManyBody().strength(-420 * state.spacing).distanceMax(520 * state.spacing))
+                .force('collision', d3.forceCollide().radius((d) => (30 + Math.sqrt(d.degree) * 5) * state.spacing))
                 .stop();
-            for (let i = 0; i < 240; i++) sim.tick();
+            for (let i = 0; i < 260; i++) sim.tick();
         }
 
         // 1. Cluster Watercolor Halos
@@ -544,7 +552,11 @@
             .text((d) => d.relation);
 
         // 3. Specimen Nodes
-        const quietThreshold = nodes.length > 45 ? 3 : 0;
+        const quietThreshold = state.labelMode === 'all'
+            ? 0
+            : state.labelMode === 'focus'
+                ? Infinity
+                : (nodes.length > 40 ? 3 : 0);
         const nodeLayer = root.append('g');
         const drag = d3.drag()
             .on('drag', function (ev, d) {
@@ -721,19 +733,37 @@
 
         const container = document.getElementById('review-list');
         container.innerHTML = items.length
-            ? items.map((item) => `
+            ? items.map((item) => {
+                const src = item.source_concept;
+                const tgt = item.target_concept;
+                const srcName = src?.label || item.payload?.new_label || item.concept_id;
+                const tgtName = tgt?.label || item.payload?.existing_label || item.candidate_id;
+                const srcKind = src?.kind ? ` (${src.kind})` : '';
+                const tgtKind = tgt?.kind ? ` (${tgt.kind})` : '';
+                const rel = item.payload?.relation || '↔';
+                const quote = item.payload?.quote || '';
+                const kindLabel = item.kind === 'cycle_conflict'
+                    ? 'Cycle Conflict (rejected to preserve DAG)'
+                    : 'Cross-Course Candidate';
+                return `
                 <div class="review-card">
-                    <div class="mono-dim">#${item.id} · ${escapeHtml(item.kind)}</div>
-                    <div><strong>${escapeHtml(item.payload?.new_label || item.concept_id)}</strong> ↔ <strong>${escapeHtml(item.payload?.existing_label || item.candidate_id)}</strong></div>
+                    <div class="mono-dim">#${item.id} · ${escapeHtml(kindLabel)}</div>
+                    <div class="serif-lead" style="font-size:18px;margin-bottom:2px;">
+                        ${escapeHtml(srcName)}<span class="mono-dim">${escapeHtml(srcKind)}</span>
+                        <span class="mono-badge" style="margin:0 4px;">${escapeHtml(rel)}</span>
+                        ${escapeHtml(tgtName)}<span class="mono-dim">${escapeHtml(tgtKind)}</span>
+                    </div>
+                    ${quote ? `<div class="evidence-card" style="margin-bottom:0;">“${escapeHtml(quote)}”</div>` : ''}
                     <div class="mono-dim">${escapeHtml(item.payload?.reason || item.payload?.match_reason || '')}</div>
                     <div class="review-actions">
                         ${item.kind === 'cross_course_candidate'
                             ? `<button class="btn-ink" data-rev="${item.id}" data-act="merge">Merge</button>
                                <button class="btn-outline" data-rev="${item.id}" data-act="keep_distinct">Keep Distinct</button>`
-                            : `<button class="btn-outline" data-rev="${item.id}" data-act="drop_edge">Drop Edge</button>`}
-                        <button class="btn-outline" data-rev="${item.id}" data-act="dismiss">Dismiss</button>
+                            : `<button class="btn-outline" data-rev="${item.id}" data-act="drop_edge">Drop Existing Reverse</button>`}
+                        <button class="btn-outline" data-rev="${item.id}" data-act="dismiss">Keep Existing &amp; Dismiss</button>
                     </div>
-                </div>`).join('')
+                </div>`;
+            }).join('')
             : '<p class="mono-dim">Curation ledger is clean — no open review items.</p>';
 
         container.querySelectorAll('button[data-rev]').forEach((btn) => {
@@ -787,6 +817,32 @@
         document.getElementById('toggle-cluster-halos').addEventListener('change', (ev) => {
             state.showClusterHalos = ev.target.checked;
             renderBotanicalPlate(state.graphData);
+        });
+        document.getElementById('btn-customize').addEventListener('click', () => {
+            const bar = document.getElementById('customize-bar');
+            bar.hidden = !bar.hidden;
+        });
+        document.getElementById('ctrl-layout').addEventListener('change', (ev) => {
+            state.layoutMode = ev.target.value;
+            renderBotanicalPlate(state.graphData);
+        });
+        document.getElementById('ctrl-spacing').addEventListener('input', (ev) => {
+            state.spacing = parseFloat(ev.target.value);
+            document.getElementById('val-spacing').textContent = `${state.spacing.toFixed(1)}x`;
+            renderBotanicalPlate(state.graphData);
+        });
+        document.getElementById('ctrl-stem').addEventListener('input', (ev) => {
+            state.stemLength = parseInt(ev.target.value, 10);
+            document.getElementById('val-stem').textContent = String(state.stemLength);
+            renderBotanicalPlate(state.graphData);
+        });
+        document.getElementById('ctrl-labels').addEventListener('change', (ev) => {
+            state.labelMode = ev.target.value;
+            renderBotanicalPlate(state.graphData);
+        });
+        document.getElementById('ctrl-edge-labels').addEventListener('change', (ev) => {
+            state.edgeLabelMode = ev.target.value;
+            applyFocusHighlight(null);
         });
         document.getElementById('btn-reset-zoom').addEventListener('click', () => fitToPlate(true));
         document.getElementById('notes-course-filter').addEventListener('change', (ev) => {

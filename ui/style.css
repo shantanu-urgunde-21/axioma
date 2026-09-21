@@ -29,6 +29,10 @@
     padding: 0;
 }
 
+[hidden] {
+    display: none !important;
+}
+
 body {
     background-color: var(--paper);
     background-image:
@@ -272,6 +276,37 @@ body {
 }
 
 .toggle-pill input {
+    accent-color: var(--pigment-statement);
+}
+
+.customize-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 14px;
+    padding: 8px 12px;
+    background: var(--paper-elevated);
+    border: 1px solid var(--rule);
+    border-radius: 3px;
+}
+
+.ctrl-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 12.5px;
+    color: var(--ink-muted);
+}
+
+.ctrl-item em {
+    font-style: normal;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--ink);
+}
+
+.ctrl-item input[type="range"] {
+    width: 96px;
     accent-color: var(--pigment-statement);
 }
 

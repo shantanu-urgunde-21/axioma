@@ -19,8 +19,34 @@ def list_review_items(
     status: str = Query("open"),
     kind: Optional[str] = None,
 ):
-    items = request.app.state.store.list_reviews(status=status, kind=kind)
-    return {"items": items}
+    store = request.app.state.store
+    items = store.list_reviews(status=status, kind=kind)
+    ids = {
+        cid
+        for item in items
+        for cid in (item.get("concept_id"), item.get("candidate_id"))
+        if cid
+    }
+    concepts_by_id: dict[str, dict] = {}
+    if ids:
+        placeholders = ",".join("?" for _ in ids)
+        with store.connect() as conn:
+            rows = conn.execute(
+                f"SELECT id, label, kind, role, description, msc_code FROM concepts WHERE id IN ({placeholders})",
+                tuple(ids),
+            ).fetchall()
+            concepts_by_id = {str(r["id"]): dict(r) for r in rows}
+
+    enriched = []
+    for item in items:
+        enriched.append(
+            {
+                **item,
+                "source_concept": concepts_by_id.get(item.get("concept_id") or ""),
+                "target_concept": concepts_by_id.get(item.get("candidate_id") or ""),
+            }
+        )
+    return {"items": enriched}
 
 
 @router.post("/{review_id}/resolve")
