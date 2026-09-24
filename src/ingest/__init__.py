@@ -1,1 +1,1 @@
-"""Peripheral PDF and handwriting OCR adapter producing Obsidian Markdown notes."""
+"""Peripheral PDF OCR adapter producing stored Markdown notes."""

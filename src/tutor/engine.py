@@ -6,8 +6,7 @@ import numpy as np
 
 from src.atlas.projections import AtlasProjections
 from src.atlas.store import AtlasStore
-from src.llm.fallback import with_gemini_then_ollama
-from src.llm.ollama import get_ollama_client
+from src.llm.gemini import call_gemini_models
 from src.tutor.vector_store import LocalVectorStore
 
 TUTOR_PROMPT_TEMPLATE = """\
@@ -125,7 +124,7 @@ class TutorEngine:
             parts.append("CONCEPT ATLAS SUBGRAPH:\n" + "\n".join(graph_lines))
 
         return {
-            "context_text": "\n\n".join(parts) if parts else "No matching vault or atlas context found.",
+            "context_text": "\n\n".join(parts) if parts else "No matching notes or atlas context found.",
             "cited_chunks": [
                 {"id": c.get("id"), "source": c.get("source"), "course": c.get("course")}
                 for c in chunks
@@ -168,12 +167,7 @@ class TutorEngine:
                 raise RuntimeError("Empty Gemini response.")
             return text
 
-        def try_ollama(model: str) -> Optional[str]:
-            return get_ollama_client().chat(
-                prompt=full_prompt, model=model, temperature=temperature
-            )
-
-        answer, method = with_gemini_then_ollama(try_gemini, try_ollama)
+        answer, method = call_gemini_models(try_gemini)
         if answer is None:
             answer = (
                 "No LLM provider is currently available. Retrieved context:\n\n"

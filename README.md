@@ -1,6 +1,6 @@
 # Comeback Helper
 
-A local-first mathematical concept and relation atlas built from your Markdown and LaTeX notes.
+A mathematical concept and relation atlas built from Markdown and LaTeX course materials.
 
 Instead of storing lectures as flat files or dumping chunks into a generic vector database, Comeback Helper resolves mathematical concepts within their proper course context, separates prerequisite chains from specializations and logical equivalences, and anchors every link to a verbatim quote in your notes.
 
@@ -20,7 +20,7 @@ Course notes are written chronologically (`Lecture 1`, `Lecture 2`), while mathe
    - **Prerequisite & Proof DAG** (`DEPENDS_ON`, `USES_DEFINITION`, `HAS_HYPOTHESIS`, `USES_IN_PROOF`, `COROLLARY_OF`, `PROVED_BY`) — cycle-free by construction at write time.
    - **Specialization DAG** (`SPECIAL_CASE_OF`, `INSTANCE_OF`) — cycle-free taxonomic hierarchy.
    - **Equivalence Clusters** (`EQUIVALENT_TO`, `CHARACTERIZES`) — symmetric clusters rather than a forced DAG.
-4. **Decoupled adapters:** Optional PDF/handwriting OCR (`src/ingest/`) writes Markdown notes to your Obsidian vault, and a math-aware RAG tutor (`src/tutor/`) pairs LanceDB hybrid search with bounded 1-hop atlas subgraphs.
+4. **Decoupled adapters:** Optional PDF/handwriting OCR (`src/ingest/`) stores Markdown notes under `.storage/notes/`, and a math-aware RAG tutor (`src/tutor/`) pairs LanceDB hybrid search with bounded 1-hop atlas subgraphs.
 
 ## Quick start
 
@@ -34,7 +34,7 @@ cp .env.example .env        # optional for offline tests; add GEMINI_API_KEY for
 ```
 
 ```bash
-# Run the botanical web UI and headless /api/v1/* server
+# Run the web UI and headless /api/v1/* server
 python -m src.api.app
 
 # Inspect atlas health or index notes from the CLI
@@ -49,10 +49,10 @@ python -m unittest discover -s tests -v
 
 ```
 comeback_helper/
-├── src/             Core atlas, vault/ingest/tutor adapters, FastAPI v1, and CLI
-├── ui/              Botanical-plate frontend (D3 SVG diagrams + KaTeX Note Reader)
+├── src/             Core atlas, ingest/tutor adapters, FastAPI v1, and CLI
+├── ui/              Interactive Vis.js graph frontend and KaTeX Note Reader
 ├── tests/           Isolated unittest suite (temporary directories only)
-└── docs/            Architecture blueprint (REDESIGN.md) and archived v1 notes
+└── docs/            Architecture blueprint (REDESIGN.md), API, and setup docs
 ```
 
 ## License

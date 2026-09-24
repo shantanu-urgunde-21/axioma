@@ -18,7 +18,7 @@ python -m unittest tests.test_v2_api_cli_phase5 -v
 
 ## Architecture (v2 Core Under `src/`)
 
-- **Core vs. peripherals:** `src/atlas/` is the core Mathematical Concept & Relation Atlas (zero dependency on OCR, LanceDB, or FastAPI). Vault reading, PDF OCR, and RAG tutoring live in separate peripheral adapters (`src/vault/`, `src/ingest/`, `src/tutor/`).
+- **Core vs. peripherals:** `src/atlas/` is the core Mathematical Concept & Relation Atlas (zero dependency on OCR, LanceDB, or FastAPI). PDF OCR and RAG tutoring live in separate peripheral adapters (`src/ingest/`, `src/tutor/`).
 - **Lazy configuration:** `src/config.py` (`get_settings()`, `override_settings()`) has zero import-time side effects and works without `.env`.
 - **Single store of record:** `.storage/atlas.db` (SQLite with `PRAGMA foreign_keys = ON` and `WAL`) holds `notes -> sections -> mentions / edge_evidence`, `concepts`, `aliases`, `edges`, `msc_taxonomy_fts`, `wikidata_cache`, `review_queue`, and `distinct_concepts`.
 - **Cascade garbage collection:** Re-indexing or deleting a note cascades through `sections -> mentions / edge_evidence`, then sweeps 0-evidence edges and 0-mention provisional concepts.
@@ -30,5 +30,4 @@ python -m unittest tests.test_v2_api_cli_phase5 -v
 
 - Logging uses `from src.log import log` (`configure_logging()` / `use_stderr_console()`).
 - Standard `src.*` package imports only across all modules and tests.
-- `.storage/`, `vault_backup/`, and `temp_uploads/` are gitignored and must never be committed.
-- Historical v1 docs live in `docs/archive/`.
+- `.storage/` and `temp_uploads/` are gitignored and must never be committed.

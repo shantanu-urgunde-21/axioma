@@ -5,8 +5,8 @@ from typing import Literal
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel
 
+from src.atlas.notes import find_stale_and_deleted, list_stored_notes
 from src.config import get_settings
-from src.llm.ollama import get_ollama_client
 from src.tutor.chunker import chunk_math_markdown
 
 router = APIRouter(prefix="/api/v1/system", tags=["system"])
@@ -20,7 +20,6 @@ class RebuildRequest(BaseModel):
 
 @router.post("/rebuild", status_code=202)
 def trigger_rebuild(request: Request, payload: RebuildRequest):
-    vault = request.app.state.vault
     store = request.app.state.store
     extractor = request.app.state.extractor
     vector_store = request.app.state.vector_store
@@ -29,10 +28,10 @@ def trigger_rebuild(request: Request, payload: RebuildRequest):
     def _run(update_progress):
         if payload.target == "atlas":
             if payload.force:
-                notes = vault.list_notes()
+                notes = list_stored_notes()
                 deleted_ids: list[str] = []
             else:
-                notes, deleted_ids = vault.find_stale_and_deleted(store)
+                notes, deleted_ids = find_stale_and_deleted(store)
             if deleted_ids:
                 with store.connect() as conn:
                     for nid in deleted_ids:
@@ -51,7 +50,7 @@ def trigger_rebuild(request: Request, payload: RebuildRequest):
                 indexed += 1
             return {"target": "atlas", "indexed_notes": indexed, "deleted_notes": len(deleted_ids)}
 
-        notes = vault.list_notes()
+        notes = list_stored_notes()
         total_chunks = 0
         for idx, note in enumerate(notes, start=1):
             update_progress({"stage": "vectors", "current": idx, "total": len(notes)})
@@ -79,21 +78,16 @@ def get_system_status(request: Request):
     settings = get_settings()
     store = request.app.state.store
     vector_store = request.app.state.vector_store
-    ollama = get_ollama_client()
     return {
         "version": "0.2.0",
         "store_version": store.get_store_version(),
         "counts": store.stats(),
         "vector_store": vector_store.get_stats(),
-        "ollama": {
-            "available": ollama.is_available(timeout=0.5),
-            "host": settings.ollama_base_url,
-        },
         "config": {
             "gemini_model": settings.gemini_model,
             "embed_model": settings.embed_model,
             "ocr_provider": settings.ocr_provider,
-            "vault_path": str(settings.vault_path),
+            "notes_path": str(settings.notes_path),
             "storage_path": str(settings.storage_path),
         },
     }

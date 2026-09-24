@@ -18,11 +18,9 @@ from src.atlas.extractor import AtlasExtractor
 from src.atlas.projections import AtlasProjections
 from src.atlas.store import AtlasStore
 from src.cli import main as cli_main
-from src.export import export_static_bundle
 from src.tutor.chunker import chunk_math_markdown
 from src.tutor.engine import TutorEngine
 from src.tutor.vector_store import LocalVectorStore
-from src.vault.reader import VaultReader
 from tests.helpers import IsolatedTestCase
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -47,13 +45,12 @@ def _deterministic_embedder(texts: List[str]) -> List[List[float]]:
     return vecs
 
 
-class TestPhase5ApiAndExport(IsolatedTestCase):
+class TestPhase5Api(IsolatedTestCase):
     def setUp(self) -> None:
         super().setUp()
         self.store = AtlasStore()
         self.store.init_db()
         self.projections = AtlasProjections(self.store)
-        self.vault = VaultReader(self.vault_dir)
         self.resolver = AuthorityResolver(
             self.store, wikidata_client=_EmptyWikidata(), allow_network=False
         )
@@ -78,11 +75,10 @@ class TestPhase5ApiAndExport(IsolatedTestCase):
         )
         self.vector_store.add_chunks(chunks)
 
-    def test_api_v1_endpoints_and_static_export_parity(self):
+    def test_api_v1_endpoints(self):
         app = create_app(
             store=self.store,
             projections=self.projections,
-            vault_reader=self.vault,
             vector_store=self.vector_store,
             extractor=self.extractor,
             tutor_engine=self.tutor,
@@ -108,19 +104,19 @@ class TestPhase5ApiAndExport(IsolatedTestCase):
             self.assertEqual(h_resp.status_code, 200)
             self.assertTrue(h_resp.json()["is_dag"]["prereq"])
 
-            # Vault endpoints + traversal guard
-            courses_resp = client.get("/api/v1/vault/courses")
+            # Notes endpoints + traversal guard
+            courses_resp = client.get("/api/v1/notes/courses")
             self.assertEqual(courses_resp.status_code, 200)
             self.assertEqual(courses_resp.json()["courses"], [{"name": "ODEs", "note_count": 1}])
 
-            note_resp = client.get("/api/v1/vault/note", params={"rel_path": "ODEs/Lecture 1.md"})
+            note_resp = client.get("/api/v1/notes/read", params={"rel_path": "ODEs/Lecture 1.md"})
             self.assertEqual(note_resp.status_code, 200)
             self.assertIn("Wronskian", note_resp.json()["content"])
 
-            bad_resp = client.get("/api/v1/vault/note", params={"rel_path": "../secret.txt"})
+            bad_resp = client.get("/api/v1/notes/read", params={"rel_path": "../secret.txt"})
             self.assertEqual(bad_resp.status_code, 403)
 
-            # Tutor query endpoint (offline fallback returns retrieved context)
+            # Tutor query endpoint (returns retrieved context when Gemini key unset)
             q_resp = client.post(
                 "/api/v1/tutor/query",
                 json={"prompt": "Explain Wronskian Criterion", "course": "ODEs"},
@@ -128,31 +124,14 @@ class TestPhase5ApiAndExport(IsolatedTestCase):
             self.assertEqual(q_resp.status_code, 200)
             self.assertIn("cited_concepts", q_resp.json())
 
-            # Static export matches /api/v1/* payloads
-            out_dir = self.tmp_root / "dist_static"
-            export_static_bundle(
-                out_dir,
-                store=self.store,
-                projections=self.projections,
-                vault_reader=self.vault,
-            )
-            exported_graph = json.loads(
-                (out_dir / "data/atlas/graph_all.json").read_text(encoding="utf-8")
-            )
-            exported_courses = json.loads(
-                (out_dir / "data/vault/courses.json").read_text(encoding="utf-8")
-            )
-            self.assertEqual(exported_graph, graph_data)
-            self.assertEqual(exported_courses, courses_resp.json())
-
     def test_concurrent_graph_read_stays_fast_during_ingest_job(self):
         gate = threading.Event()
-        vault_dir = self.vault_dir
+        notes_dir = self.notes_dir
 
         class _SlowPipeline:
             def process_pdf(self, pdf_path, course_name, **_kwargs):
                 gate.wait(timeout=2.0)
-                out = vault_dir / course_name / "Ingested.md"
+                out = notes_dir / course_name / "Ingested.md"
                 out.parent.mkdir(parents=True, exist_ok=True)
                 out.write_text("# Ingested\nContent.\n", encoding="utf-8")
                 return out
@@ -160,7 +139,6 @@ class TestPhase5ApiAndExport(IsolatedTestCase):
         app = create_app(
             store=self.store,
             projections=self.projections,
-            vault_reader=self.vault,
             vector_store=self.vector_store,
             extractor=self.extractor,
             tutor_engine=self.tutor,
@@ -222,7 +200,6 @@ class TestPhase5Cli(IsolatedTestCase):
             ["atlas", "health", "--json"],
             ["review", "list", "--json"],
             ["authority", "stats", "--json"],
-            ["export-static", "--out", str(self.tmp_root / "cli_dist"), "--json"],
         ):
             res = runner.invoke(cli_main, args)
             self.assertEqual(res.exit_code, 0, msg=f"{args}: {res.output}")

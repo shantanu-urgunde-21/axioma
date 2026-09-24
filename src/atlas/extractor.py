@@ -82,12 +82,11 @@ class ExtractionBackend(Protocol):
 
 
 class DefaultLLMBackend:
-    """Default Pass-1 / Pass-2 backend using Gemini -> Ollama fallback."""
+    """Default Pass-1 / Pass-2 backend using Gemini structured outputs."""
 
     def extract_concepts(self, text: str) -> Tuple[List[ConceptDraft], str]:
         from google.genai import types
-        from src.llm.fallback import with_gemini_then_ollama
-        from src.llm.ollama import get_ollama_client
+        from src.llm.gemini import call_gemini_models
 
         def try_gemini(client: Any, model_name: str) -> List[ConceptDraft]:
             prompt = PASS1_CONCEPT_PROMPT.format(text=text)
@@ -103,20 +102,7 @@ class DefaultLLMBackend:
             data = json.loads(response.text)
             return ConceptPassResponse(**data).nodes
 
-        def try_ollama(model: str) -> Optional[List[ConceptDraft]]:
-            ollama = get_ollama_client()
-            prompt = PASS1_CONCEPT_PROMPT.format(text=text[:3000]) + (
-                '\n\nRespond ONLY with valid JSON: {"nodes": [{"name": "...", '
-                '"kind": "Object|Statement|Definition|Method|Formula|Proof|Example", '
-                '"role": "Axiom|Theorem|Lemma|Corollary|Proposition|Conjecture or null", '
-                '"description": "...", "aliases": []}]}'
-            )
-            raw = ollama.chat(prompt=prompt, model=model, response_format="json", timeout=60)
-            if not raw:
-                return None
-            return ConceptPassResponse(**json.loads(raw)).nodes
-
-        result, method = with_gemini_then_ollama(try_gemini, try_ollama)
+        result, method = call_gemini_models(try_gemini)
         return (result or []), method
 
     def extract_relations(
@@ -127,8 +113,7 @@ class DefaultLLMBackend:
         existing_ids: List[str],
     ) -> Tuple[List[EdgeDraft], str]:
         from google.genai import types
-        from src.llm.fallback import with_gemini_then_ollama
-        from src.llm.ollama import get_ollama_client
+        from src.llm.gemini import call_gemini_models
 
         if not new_ids:
             return [], "none"
@@ -156,25 +141,7 @@ class DefaultLLMBackend:
             data = json.loads(response.text)
             return EdgePassResponse(**data).edges
 
-        def try_ollama(model: str) -> Optional[List[EdgeDraft]]:
-            ollama = get_ollama_client()
-            prompt = PASS2_RELATION_PROMPT.format(
-                concept_dictionary=dict_json,
-                new_concept_ids=new_json,
-                existing_concept_ids=existing_json,
-                text=text[:3000],
-            ) + (
-                '\n\nRespond ONLY with valid JSON: {"edges": [{"source": "id", "target": "id", '
-                '"relation": "DEPENDS_ON|USES_DEFINITION|HAS_HYPOTHESIS|USES_IN_PROOF|'
-                'COROLLARY_OF|PROVED_BY|SPECIAL_CASE_OF|INSTANCE_OF|EQUIVALENT_TO|CHARACTERIZES", '
-                '"quote": "..."}]}'
-            )
-            raw = ollama.chat(prompt=prompt, model=model, response_format="json", timeout=60)
-            if not raw:
-                return None
-            return EdgePassResponse(**json.loads(raw)).edges
-
-        result, method = with_gemini_then_ollama(try_gemini, try_ollama)
+        result, method = call_gemini_models(try_gemini)
         return (result or []), method
 
 

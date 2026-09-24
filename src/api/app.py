@@ -9,7 +9,7 @@ from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 
 from src.api.jobs import JobManager
-from src.api.routes import atlas, ingest, review, system, tutor, vault
+from src.api.routes import atlas, ingest, notes, review, system, tutor
 from src.atlas.authority import AuthorityResolver
 from src.atlas.extractor import AtlasExtractor
 from src.atlas.projections import AtlasProjections
@@ -18,18 +18,9 @@ from src.ingest.pipeline import IngestionPipeline
 from src.log import configure_logging
 from src.tutor.engine import TutorEngine
 from src.tutor.vector_store import LocalVectorStore
-from src.vault.reader import VaultReader
 
 
 def _default_pipeline_factory(ocr_mode: Optional[str] = None) -> IngestionPipeline:
-    if ocr_mode == "handwriting":
-        from src.ingest.handwriting_ocr import HandwritingOCRProvider
-
-        return IngestionPipeline(ocr_provider=HandwritingOCRProvider())
-    if ocr_mode == "gemini":
-        from src.ingest.gemini_ocr import GeminiOCRProvider
-
-        return IngestionPipeline(ocr_provider=GeminiOCRProvider())
     return IngestionPipeline()
 
 
@@ -37,7 +28,6 @@ def create_app(
     *,
     store: Optional[AtlasStore] = None,
     projections: Optional[AtlasProjections] = None,
-    vault_reader: Optional[VaultReader] = None,
     vector_store: Optional[LocalVectorStore] = None,
     extractor: Optional[AtlasExtractor] = None,
     tutor_engine: Optional[TutorEngine] = None,
@@ -53,7 +43,6 @@ def create_app(
         active_store = store or AtlasStore()
         active_store.init_db()
         active_projections = projections or AtlasProjections(active_store)
-        active_vault = vault_reader or VaultReader()
         active_vector = vector_store or LocalVectorStore()
         active_resolver = AuthorityResolver(active_store)
         active_extractor = extractor or AtlasExtractor(
@@ -66,7 +55,6 @@ def create_app(
 
         app_instance.state.store = active_store
         app_instance.state.projections = active_projections
-        app_instance.state.vault = active_vault
         app_instance.state.vector_store = active_vector
         app_instance.state.extractor = active_extractor
         app_instance.state.tutor = active_tutor
@@ -93,7 +81,7 @@ def create_app(
 
     app_instance.include_router(atlas.router)
     app_instance.include_router(review.router)
-    app_instance.include_router(vault.router)
+    app_instance.include_router(notes.router)
     app_instance.include_router(ingest.router)
     app_instance.include_router(tutor.router)
     app_instance.include_router(system.router)

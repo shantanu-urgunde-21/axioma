@@ -1,1 +1,1 @@
-"""Lazy LLM providers and shared Gemini -> Ollama fallback ladder."""
+"""Lazy Google Gemini LLM client helpers."""

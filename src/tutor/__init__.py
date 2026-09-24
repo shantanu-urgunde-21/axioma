@@ -1,1 +1,1 @@
-"""Peripheral hybrid RAG tutor adapter (reads Vault and Atlas projections)."""
+"""Peripheral hybrid RAG tutor adapter (reads stored notes and Atlas projections)."""

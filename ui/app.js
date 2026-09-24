@@ -1,9 +1,6 @@
 /* Comeback Helper — Archival Theme + Vis.js Interactive Knowledge Graph */
 
 (() => {
-    const buildMeta = document.querySelector('meta[name="build-mode"]');
-    const IS_STATIC = buildMeta && buildMeta.content === 'static';
-
     const PIGMENT_BY_KIND = {
         Statement: '#8b3d52',
         Definition: '#4d6b47',
@@ -39,24 +36,11 @@
     };
 
     /* ------------------------------------------------------------------
-     * Unified DataSource (live /api/v1/* or static ./data/*.json)
+     * API DataSource (/api/v1/*)
      * ------------------------------------------------------------------ */
 
     const DataSource = {
         async getGraph(projection, course, kind) {
-            if (IS_STATIC) {
-                const res = await fetch(`./data/atlas/graph_${projection}.json`);
-                const data = await res.json();
-                if (!course && !kind) return data;
-                const keep = new Set(
-                    data.nodes
-                        .filter((n) => (!course || (n.courses || []).includes(course)) && (!kind || n.kind === kind))
-                        .map((n) => n.id)
-                );
-                const nodes = data.nodes.filter((n) => keep.has(n.id));
-                const edges = data.edges.filter((e) => keep.has(e.source) && keep.has(e.target));
-                return { ...data, nodes, edges, stats: { nodes: nodes.length, edges: edges.length } };
-            }
             const params = new URLSearchParams({ projection });
             if (course) params.set('course', course);
             if (kind) params.set('kind', kind);
@@ -65,56 +49,33 @@
         },
 
         async getConcept(id) {
-            if (IS_STATIC) {
-                const node = state.graphData.nodes.find((n) => n.id === id);
-                if (!node) return null;
-                const labelOf = (cid) => (state.graphData.nodes.find((x) => x.id === cid)?.label || cid);
-                const outgoing = state.graphData.edges
-                    .filter((e) => e.source === id)
-                    .map((e) => ({ other_id: e.target, other_label: labelOf(e.target), relation: e.relation, quote: e.quote }));
-                const incoming = state.graphData.edges
-                    .filter((e) => e.target === id)
-                    .map((e) => ({ other_id: e.source, other_label: labelOf(e.source), relation: e.relation, quote: e.quote }));
-                return { concept: node, aliases: [], mentions: [], outgoing_edges: outgoing, incoming_edges: incoming };
-            }
             const res = await fetch(`/api/v1/atlas/concepts/${encodeURIComponent(id)}`);
             if (!res.ok) return null;
             return res.json();
         },
 
         async getHealth() {
-            const url = IS_STATIC ? './data/atlas/health.json' : '/api/v1/atlas/health';
-            const res = await fetch(url);
+            const res = await fetch('/api/v1/atlas/health');
             return res.json();
         },
 
         async getCourses() {
-            const url = IS_STATIC ? './data/vault/courses.json' : '/api/v1/vault/courses';
-            const res = await fetch(url);
+            const res = await fetch('/api/v1/notes/courses');
             return res.json();
         },
 
         async getNotes(course = '') {
-            if (IS_STATIC) {
-                const res = await fetch('./data/vault/notes.json');
-                const data = await res.json();
-                return course ? { notes: data.notes.filter((n) => n.course === course) } : data;
-            }
             const qs = course ? `?course=${encodeURIComponent(course)}` : '';
-            const res = await fetch(`/api/v1/vault/notes${qs}`);
+            const res = await fetch(`/api/v1/notes${qs}`);
             return res.json();
         },
 
         async getNoteContent(relPath) {
-            if (IS_STATIC) {
-                return { rel_path: relPath, title: relPath, content: '_Static archive mode: connect live server to inspect full Markdown folios._', mentions: [] };
-            }
-            const res = await fetch(`/api/v1/vault/note?rel_path=${encodeURIComponent(relPath)}`);
+            const res = await fetch(`/api/v1/notes/read?rel_path=${encodeURIComponent(relPath)}`);
             return res.json();
         },
 
         async getReviews() {
-            if (IS_STATIC) return { items: [] };
             const res = await fetch('/api/v1/review?status=open');
             return res.json();
         },
@@ -590,7 +551,6 @@
     }
 
     async function refreshReviews() {
-        if (IS_STATIC) return;
         const { items } = await DataSource.getReviews();
         const badge = document.getElementById('review-badge');
         badge.textContent = String(items.length);
@@ -645,11 +605,6 @@
     }
 
     function wireEvents() {
-        if (IS_STATIC) {
-            document.querySelectorAll('[data-live-only]').forEach((el) => { el.hidden = true; });
-            document.querySelectorAll('[data-static-only]').forEach((el) => { el.hidden = false; });
-        }
-
         document.querySelectorAll('.nav-tab').forEach((btn) => {
             btn.addEventListener('click', () => switchView(btn.dataset.view));
         });
@@ -735,7 +690,7 @@
             const course = document.getElementById('tutor-course').value || null;
             const ansEl = document.getElementById('tutor-answer');
             ansEl.hidden = false;
-            ansEl.textContent = 'Synthesizing from vault and atlas...';
+            ansEl.textContent = 'Synthesizing from notes and atlas...';
             const res = await fetch('/api/v1/tutor/query', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },

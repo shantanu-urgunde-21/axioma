@@ -23,7 +23,7 @@ class TestLazyConfigAndLogging(unittest.TestCase):
             env = {
                 k: v
                 for k, v in os.environ.items()
-                if k not in {"GEMINI_API_KEY", "OBSIDIAN_VAULT_LOCATION", "STORAGE_DIR"}
+                if k not in {"GEMINI_API_KEY", "STORAGE_DIR"}
             }
             env["PYTHONPATH"] = str(REPO_ROOT)
 
@@ -72,12 +72,12 @@ class TestIsolatedHarnessAndLogs(IsolatedTestCase):
     def test_harness_routes_paths_to_tmpdir(self):
         active = get_settings()
         self.assertEqual(active.storage_path, self.storage_dir.resolve())
-        self.assertEqual(active.vault_path, self.vault_dir.resolve())
+        self.assertEqual(active.notes_path, self.notes_dir.resolve())
         self.assertEqual(active.atlas_db_path, self.storage_dir.resolve() / "atlas.db")
 
         note = self.write_note("Linear Algebra", "Lecture 1.md", "# Eigenvalues\n")
         self.assertTrue(note.exists())
-        self.assertTrue(note.is_relative_to(self.vault_dir))
+        self.assertTrue(note.is_relative_to(self.notes_dir))
 
     def test_configure_logging_writes_to_temp_log_dir(self):
         log_dir = self.storage_dir / "logs"

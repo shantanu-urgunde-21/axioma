@@ -1,8 +1,11 @@
-"""Lazy Google Gemini SDK client factory."""
+"""Lazy Google Gemini SDK client factory and model runner."""
 
-from typing import List, Optional
+from typing import Any, Callable, List, Optional, Tuple, TypeVar
 
 from src.config import get_settings
+from src.log import log
+
+T = TypeVar("T")
 
 
 def get_gemini_client():
@@ -31,3 +34,21 @@ def get_gemini_candidate_models() -> List[str]:
             seen.add(clean)
             ordered.append(clean)
     return ordered
+
+
+def call_gemini_models(
+    try_gemini: Callable[[Any, str], Optional[T]],
+) -> Tuple[Optional[T], str]:
+    """Tries configured Gemini candidate models, returning `(result, method)`."""
+    client = get_gemini_client()
+    if client is None:
+        return None, "none"
+    for model_name in get_gemini_candidate_models():
+        try:
+            result = try_gemini(client, model_name)
+        except Exception as exc:
+            log.warning(f"Gemini ({model_name}) failed ({exc}); trying next candidate.")
+            continue
+        if result is not None:
+            return result, "gemini"
+    return None, "none"

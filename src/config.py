@@ -16,14 +16,6 @@ class Settings(BaseSettings):
         default="",
         validation_alias=AliasChoices("GEMINI_API_KEY", "gemini_api_key"),
     )
-    obsidian_vault_location: str = Field(
-        default="./.storage/vault",
-        validation_alias=AliasChoices(
-            "OBSIDIAN_VAULT_LOCATION",
-            "OBSIDIAN_VAULT_PATH",
-            "obsidian_vault_location",
-        ),
-    )
     storage_dir: str = Field(
         default="./.storage",
         validation_alias=AliasChoices("STORAGE_DIR", "storage_dir"),
@@ -40,10 +32,6 @@ class Settings(BaseSettings):
         default="BAAI/bge-small-en-v1.5",
         validation_alias=AliasChoices("EMBED_MODEL", "embed_model"),
     )
-    ollama_base_url: str = Field(
-        default="http://127.0.0.1:11434",
-        validation_alias=AliasChoices("OLLAMA_BASE_URL", "ollama_base_url"),
-    )
 
     model_config = {
         "env_file": ".env",
@@ -52,12 +40,12 @@ class Settings(BaseSettings):
     }
 
     @property
-    def vault_path(self) -> Path:
-        return Path(self.obsidian_vault_location).resolve()
-
-    @property
     def storage_path(self) -> Path:
         return Path(self.storage_dir).resolve()
+
+    @property
+    def notes_path(self) -> Path:
+        return self.storage_path / "notes"
 
     @property
     def atlas_db_path(self) -> Path:

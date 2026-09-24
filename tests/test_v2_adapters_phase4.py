@@ -1,4 +1,4 @@
-"""Isolated unit tests for Phase 4 peripheral adapters (vault, ingest, tutor)."""
+"""Isolated unit tests for Phase 4 peripheral adapters (notes, ingest, tutor)."""
 
 import hashlib
 import unittest
@@ -10,6 +10,12 @@ from PIL import Image, ImageDraw
 
 from src.atlas.authority import AuthorityResolver, WikidataClient
 from src.atlas.extractor import AtlasExtractor
+from src.atlas.notes import (
+    find_stale_and_deleted,
+    list_stored_notes,
+    read_stored_note,
+    resolve_note_path,
+)
 from src.atlas.projections import AtlasProjections
 from src.atlas.store import AtlasStore
 from src.ingest.base import BaseOCRProvider
@@ -19,7 +25,6 @@ from src.ingest.sanitizer import LaTeXSanitizer
 from src.tutor.chunker import chunk_math_markdown
 from src.tutor.engine import TutorEngine
 from src.tutor.vector_store import LocalVectorStore, quote_lance_literal
-from src.vault.reader import VaultReader
 from tests.helpers import IsolatedTestCase
 
 
@@ -54,45 +59,42 @@ def _make_slide_image(lines: int) -> Image.Image:
     return img
 
 
-class TestPhase4VaultAndIngest(IsolatedTestCase):
-    def test_vault_reader_courses_traversal_and_stale_detection(self):
+class TestPhase4NotesAndIngest(IsolatedTestCase):
+    def test_stored_notes_traversal_and_stale_detection(self):
         note_a = self.write_note(
             "Linear Algebra",
             "Lecture 1.md",
-            '---\ntitle: Eigenvalues\ncourse: "Linear Algebra"\n---\nSee [[Spectral Theorem]].\n',
+            '---\ntitle: Eigenvalues\ncourse: "Linear Algebra"\n---\nSee Spectral Theorem.\n',
         )
         self.write_note("ODEs", ".hidden.md", "skip me")
 
-        reader = VaultReader(self.vault_dir)
-        self.assertEqual(reader.list_courses(), ["Linear Algebra", "ODEs"])
-        notes = reader.list_notes()
+        notes = list_stored_notes()
         self.assertEqual(len(notes), 1)
         self.assertEqual(notes[0].title, "Eigenvalues")
 
         with self.assertRaises(ValueError):
-            reader.resolve_safe_path("../outside.md")
+            resolve_note_path("../outside.md")
 
-        meta, body = reader.read_note("Linear Algebra/Lecture 1.md")
+        meta, body = read_stored_note("Linear Algebra/Lecture 1.md")
         self.assertEqual(meta["title"], "Eigenvalues")
-        self.assertEqual(reader.extract_wikilinks(body), ["Spectral Theorem"])
+        self.assertIn("Spectral Theorem", body)
 
         store = AtlasStore()
         store.init_db()
-        stale, deleted = reader.find_stale_and_deleted(store)
+        stale, deleted = find_stale_and_deleted(store)
         self.assertEqual(len(stale), 1)
         self.assertEqual(deleted, [])
 
-        # Index note, then verify stale list becomes empty; delete note, verify deleted_ids.
         resolver = AuthorityResolver(store, wikidata_client=_EmptyWikidata(), allow_network=False)
         extractor = AtlasExtractor(store, resolver=resolver)
         report = extractor.index_note(note_a, course="Linear Algebra", rel_path=notes[0].rel_path, use_llm=False)
 
-        stale2, deleted2 = reader.find_stale_and_deleted(store)
+        stale2, deleted2 = find_stale_and_deleted(store)
         self.assertEqual(stale2, [])
         self.assertEqual(deleted2, [])
 
         note_a.unlink()
-        stale3, deleted3 = reader.find_stale_and_deleted(store)
+        stale3, deleted3 = find_stale_and_deleted(store)
         self.assertEqual(stale3, [])
         self.assertEqual(deleted3, [report.note_id])
 

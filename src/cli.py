@@ -66,12 +66,12 @@ def atlas_index(
     use_llm: bool,
     as_json: bool,
 ) -> None:
-    """Index one note or all stale vault notes into `.storage/atlas.db`."""
+    """Index one note or all stale stored notes into `.storage/atlas.db`."""
     try:
         from src.atlas.authority import AuthorityResolver
         from src.atlas.extractor import AtlasExtractor
+        from src.atlas.notes import find_stale_and_deleted, list_stored_notes
         from src.atlas.store import AtlasStore
-        from src.vault.reader import VaultReader
 
         store = AtlasStore()
         store.init_db()
@@ -88,12 +88,11 @@ def atlas_index(
                 "edges_written": report.edges_written,
             }
         else:
-            vault = VaultReader()
             if force:
-                notes = vault.list_notes()
+                notes = list_stored_notes()
                 deleted: list[str] = []
             else:
-                notes, deleted = vault.find_stale_and_deleted(store)
+                notes, deleted = find_stale_and_deleted(store)
             if deleted:
                 with store.connect() as conn:
                     for nid in deleted:
@@ -203,27 +202,6 @@ def atlas_health(as_json: bool) -> None:
             )
     except Exception as exc:
         _fail(as_json, "atlas health", exc)
-
-
-@atlas.command(name="migrate-v1")
-@click.option("--v1-db", default=None, type=click.Path(exists=True))
-@_JSON
-def atlas_migrate_v1(v1_db: Optional[str], as_json: bool) -> None:
-    """Import existing v1 `.storage/concepts.db` into normalized `.storage/atlas.db`."""
-    try:
-        from src.atlas.migrate_v1 import migrate_v1_concepts_db
-
-        res = migrate_v1_concepts_db(v1_db_path=Path(v1_db) if v1_db else None)
-        payload = {"status": "success", "command": "atlas migrate-v1", **res}
-        if as_json:
-            _emit(payload)
-        else:
-            click.echo(
-                f"Migrated {res['concepts_migrated']} concepts, {res['edges_migrated']} edges "
-                f"({res['cycles_quarantined']} cycle conflicts quarantined)."
-            )
-    except Exception as exc:
-        _fail(as_json, "atlas migrate-v1", exc)
 
 
 # ---------------------------------------------------------------------------
@@ -392,7 +370,7 @@ def authority_stats(as_json: bool) -> None:
 
 
 # ---------------------------------------------------------------------------
-# ingest & tutor & export-static
+# ingest & tutor
 # ---------------------------------------------------------------------------
 
 
@@ -402,7 +380,7 @@ def authority_stats(as_json: bool) -> None:
 @click.option("--index", "auto_index", is_flag=True, default=False)
 @_JSON
 def ingest(pdf_file: str, course: str, auto_index: bool, as_json: bool) -> None:
-    """Ingest a PDF into the Obsidian vault (optionally indexing into Atlas)."""
+    """Ingest a PDF into stored notes (optionally indexing into Atlas)."""
     try:
         from src.ingest.pipeline import IngestionPipeline
 
@@ -433,7 +411,7 @@ def ingest(pdf_file: str, course: str, auto_index: bool, as_json: bool) -> None:
         if as_json:
             _emit(payload)
         else:
-            click.echo(f"Saved vault note: {note_path}")
+            click.echo(f"Saved note: {note_path}")
     except Exception as exc:
         _fail(as_json, "ingest", exc)
 
@@ -447,14 +425,13 @@ def tutor() -> None:
 @_JSON
 def tutor_rebuild_vectors(as_json: bool) -> None:
     try:
+        from src.atlas.notes import list_stored_notes
         from src.tutor.chunker import chunk_math_markdown
         from src.tutor.vector_store import LocalVectorStore
-        from src.vault.reader import VaultReader
 
-        vault = VaultReader()
         vs = LocalVectorStore()
         total = 0
-        for note in vault.list_notes():
+        for note in list_stored_notes():
             chunks = chunk_math_markdown(
                 note.abs_path.read_text(encoding="utf-8"), note.course, note.abs_path.name
             )
@@ -492,23 +469,6 @@ def tutor_query(
             click.echo(res["answer"])
     except Exception as exc:
         _fail(as_json, "tutor query", exc)
-
-
-@main.command(name="export-static")
-@click.option("--out", "out_dir", default="dist_static")
-@_JSON
-def export_static(out_dir: str, as_json: bool) -> None:
-    """Export static JSON snapshots matching /api/v1/* payloads."""
-    try:
-        from src.export import export_static_bundle
-
-        res = export_static_bundle(Path(out_dir))
-        if as_json:
-            _emit({"status": "success", "command": "export-static", **res})
-        else:
-            click.echo(f"Exported static bundle to {res['out_dir']}")
-    except Exception as exc:
-        _fail(as_json, "export-static", exc)
 
 
 if __name__ == "__main__":

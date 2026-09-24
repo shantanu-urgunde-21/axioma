@@ -22,15 +22,9 @@ class IngestionPipeline:
     def ocr_provider(self) -> BaseOCRProvider:
         if self._ocr_provider is not None:
             return self._ocr_provider
-        mode = get_settings().ocr_provider.lower()
-        if mode == "handwriting":
-            from src.ingest.handwriting_ocr import HandwritingOCRProvider
+        from src.ingest.gemini_ocr import GeminiOCRProvider
 
-            self._ocr_provider = HandwritingOCRProvider()
-        else:
-            from src.ingest.gemini_ocr import GeminiOCRProvider
-
-            self._ocr_provider = GeminiOCRProvider()
+        self._ocr_provider = GeminiOCRProvider()
         return self._ocr_provider
 
     @staticmethod
@@ -59,13 +53,13 @@ class IngestionPipeline:
         dedup_slides: bool = True,
         progress_cb: Optional[Callable[[int, int, str], None]] = None,
     ) -> Path:
-        """Converts `pdf_path` into a vault Markdown note via an atomic `.partial` sidecar."""
+        """Converts `pdf_path` into a stored Markdown note via an atomic `.partial` sidecar."""
         src = Path(pdf_path).resolve()
         if not src.exists():
             raise FileNotFoundError(f"PDF file not found: {src}")
 
-        vault_root = get_settings().vault_path
-        course_dir = vault_root / course_name
+        notes_root = get_settings().notes_path
+        course_dir = notes_root / course_name
         course_dir.mkdir(parents=True, exist_ok=True)
 
         filename = output_filename or f"{src.stem}.md"
