@@ -1,4 +1,4 @@
-/* Comeback Helper — Archival Theme + Vis.js Interactive Knowledge Graph */
+/* Axioma — Archival Theme + Vis.js Interactive Knowledge Graph */
 
 (() => {
     const PIGMENT_BY_KIND = {

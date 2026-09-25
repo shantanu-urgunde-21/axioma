@@ -67,7 +67,7 @@ def create_app(
                 active_jobs.shutdown(wait=False)
 
     app_instance = FastAPI(
-        title="Comeback Helper — Mathematical Concept & Relation Atlas API",
+        title="Axioma — Mathematical Concept & Relation Atlas API",
         version="0.2.0",
         lifespan=lifespan,
     )
@@ -92,7 +92,7 @@ def create_app(
         if index_file.exists():
             return HTMLResponse(index_file.read_text(encoding="utf-8"))
         return HTMLResponse(
-            "<h1>Comeback Helper Atlas API v1</h1><p>Open <a href='/docs'>/docs</a>.</p>"
+            "<h1>Axioma Atlas API v1</h1><p>Open <a href='/docs'>/docs</a>.</p>"
         )
 
     return app_instance

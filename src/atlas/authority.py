@@ -153,7 +153,7 @@ class WikidataClient:
         url = WIKIDATA_API + "?" + urllib.parse.urlencode(params)
         req = urllib.request.Request(
             url,
-            headers={"User-Agent": "comeback-helper/0.2 (local research atlas)"},
+            headers={"User-Agent": "axioma/0.2 (mathematical concept atlas)"},
         )
         backoff = 2.0
         for attempt in range(retries):
@@ -560,7 +560,7 @@ def seed_msc2020(store: AtlasStore, csv_path: Optional[Path] = None) -> Dict[str
         target_path.parent.mkdir(parents=True, exist_ok=True)
         req = urllib.request.Request(
             MSC2020_URL,
-            headers={"User-Agent": "comeback-helper/0.2 (local research atlas)"},
+            headers={"User-Agent": "axioma/0.2 (mathematical concept atlas)"},
         )
         with urllib.request.urlopen(req, timeout=30) as resp:
             target_path.write_bytes(resp.read())

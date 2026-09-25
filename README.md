@@ -1,8 +1,8 @@
-# Comeback Helper
+# Axioma
 
 A mathematical concept and relation atlas built from Markdown and LaTeX course materials.
 
-Instead of storing lectures as flat files or dumping chunks into a generic vector database, Comeback Helper resolves mathematical concepts within their proper course context, separates prerequisite chains from specializations and logical equivalences, and anchors every link to a verbatim quote in your notes.
+Instead of storing lectures as flat files or dumping chunks into a generic vector database, Axioma resolves mathematical concepts within their proper course context, separates prerequisite chains from specializations and logical equivalences, and anchors every link to a verbatim quote in your notes.
 
 ## Why this exists
 
@@ -25,8 +25,8 @@ Course notes are written chronologically (`Lecture 1`, `Lecture 2`), while mathe
 ## Quick start
 
 ```bash
-git clone https://github.com/shantanu-urgunde-21/comeback-helper.git
-cd comeback-helper
+git clone https://github.com/shantanu-urgunde-21/axioma.git
+cd axioma
 python -m venv .venv
 .venv\Scripts\activate      # Windows (or source .venv/bin/activate on Unix)
 pip install -r requirements.txt
@@ -48,7 +48,7 @@ python -m unittest discover -s tests -v
 ## Repository layout
 
 ```
-comeback_helper/
+axioma/
 ├── src/             Core atlas, ingest/tutor adapters, FastAPI v1, and CLI
 ├── ui/              Interactive Vis.js graph frontend and KaTeX Note Reader
 ├── tests/           Isolated unittest suite (temporary directories only)

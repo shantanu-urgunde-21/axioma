@@ -13,8 +13,8 @@
 ### 1. Clone the repository
 
 ```bash
-git clone https://github.com/your-username/comeback-helper.git
-cd comeback-helper
+git clone https://github.com/your-username/axioma.git
+cd axioma
 ```
 
 ### 2. Create a virtual environment
@@ -81,7 +81,7 @@ Open **http://127.0.0.1:8000** in your browser to access the dashboard, Vis.js g
 
 ### 2. Developer Terminal Diagnostic Suite
 
-Comeback Helper includes a terminal-native CLI diagnostic suite:
+Axioma includes a terminal-native CLI diagnostic suite:
 
 ```bash
 # View Knowledge Graph statistics & connected component health

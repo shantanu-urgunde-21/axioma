@@ -40,7 +40,7 @@ def _fail(as_json: bool, command: str, err: Exception) -> None:
 
 @click.group()
 def main() -> None:
-    """Comeback Helper — Mathematical Concept & Relation Atlas CLI."""
+    """Axioma — Mathematical Concept & Relation Atlas CLI."""
 
 
 # ---------------------------------------------------------------------------

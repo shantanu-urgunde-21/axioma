@@ -1,1 +1,1 @@
-"""Comeback Helper — local-first Mathematical Concept & Relation Atlas."""
+"""Axioma — Mathematical Concept & Relation Atlas."""
