@@ -68,10 +68,15 @@ def atlas_index(
 ) -> None:
     """Index one note or all stale stored notes into `.storage/atlas.db`."""
     try:
+        import time
         from src.atlas.authority import AuthorityResolver
         from src.atlas.extractor import AtlasExtractor
         from src.atlas.notes import find_stale_and_deleted, list_stored_notes
         from src.atlas.store import AtlasStore
+        from src.config import get_settings
+
+        def _progress(msg: str) -> None:
+            click.echo(msg, err=as_json)
 
         store = AtlasStore()
         store.init_db()
@@ -79,7 +84,13 @@ def atlas_index(
 
         if note_path:
             p = Path(note_path).resolve()
+            t0 = time.perf_counter()
+            _progress(f"[1/1] Indexing {p.name} ({course})...")
             report = extractor.index_note(p, course=course, use_llm=use_llm)
+            _progress(
+                f"      done in {time.perf_counter() - t0:.1f}s "
+                f"(+{report.concepts_resolved} concepts, +{report.edges_written} edges)"
+            )
             payload = {
                 "status": "success",
                 "command": "atlas index",
@@ -88,18 +99,28 @@ def atlas_index(
                 "edges_written": report.edges_written,
             }
         else:
+            notes_root = get_settings().notes_path
             if force:
                 notes = list_stored_notes()
                 deleted: list[str] = []
             else:
                 notes, deleted = find_stale_and_deleted(store)
+            _progress(
+                f"Scanning {notes_root}: {len(notes)} note(s) to index, {len(deleted)} deleted "
+                f"(llm={'on' if use_llm else 'off'}, force={force})"
+            )
+            if not notes and not deleted:
+                _progress(f"No Markdown notes found under {notes_root}.")
             if deleted:
                 with store.connect() as conn:
                     for nid in deleted:
                         store.delete_note(conn, nid)
             concepts_total = 0
             edges_total = 0
-            for note in notes:
+            t_all = time.perf_counter()
+            for idx, note in enumerate(notes, start=1):
+                t0 = time.perf_counter()
+                _progress(f"[{idx}/{len(notes)}] Indexing {note.rel_path}...")
                 rep = extractor.index_note(
                     note.abs_path,
                     course=note.course,
@@ -109,6 +130,12 @@ def atlas_index(
                 )
                 concepts_total += rep.concepts_resolved
                 edges_total += rep.edges_written
+                _progress(
+                    f"      done in {time.perf_counter() - t0:.1f}s "
+                    f"(+{rep.concepts_resolved} concepts, +{rep.edges_written} edges)"
+                )
+            if notes:
+                _progress(f"Finished {len(notes)} note(s) in {time.perf_counter() - t_all:.1f}s.")
             payload = {
                 "status": "success",
                 "command": "atlas index",
@@ -425,18 +452,36 @@ def tutor() -> None:
 @_JSON
 def tutor_rebuild_vectors(as_json: bool) -> None:
     try:
+        import time
         from src.atlas.notes import list_stored_notes
+        from src.config import get_settings
         from src.tutor.chunker import chunk_math_markdown
         from src.tutor.vector_store import LocalVectorStore
 
+        def _progress(msg: str) -> None:
+            click.echo(msg, err=as_json)
+
+        notes_root = get_settings().notes_path
+        notes = list_stored_notes()
+        _progress(f"Scanning {notes_root}: {len(notes)} note(s) to embed into LanceDB...")
+        if not notes:
+            _progress(f"No Markdown notes found under {notes_root}.")
         vs = LocalVectorStore()
         total = 0
-        for note in list_stored_notes():
+        t_all = time.perf_counter()
+        for idx, note in enumerate(notes, start=1):
+            t0 = time.perf_counter()
             chunks = chunk_math_markdown(
                 note.abs_path.read_text(encoding="utf-8"), note.course, note.abs_path.name
             )
-            if chunks:
-                total += vs.add_chunks(chunks)
+            added = vs.add_chunks(chunks) if chunks else 0
+            total += added
+            _progress(
+                f"[{idx}/{len(notes)}] {note.rel_path} -> {added} chunk(s) "
+                f"({time.perf_counter() - t0:.1f}s)"
+            )
+        if notes:
+            _progress(f"Finished {total} chunk(s) in {time.perf_counter() - t_all:.1f}s.")
         if as_json:
             _emit({"status": "success", "command": "tutor rebuild-vectors", "chunks": total})
         else:
